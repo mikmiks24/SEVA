@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-bold-straight/css/uicons-bold-straight.css">
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/4.0.0/uicons-bold-rounded/css/uicons-bold-rounded.css">
 
+
+    
     <!-- Leaflet Map -->
     <link rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -90,7 +92,12 @@
                 <span>Seismic History</span>
             </a>
 
+            <a href="#settings"
+                data-page="settingsView">
 
+                <i class="fi fi-br-settings"></i>
+                <span>Settings</span>
+            </a>
 
         </nav>
 
@@ -809,27 +816,16 @@
 
                         </button>
 
-                        <div
-                            class="export-options"
-                            id="exportOptions"
-                            role="group"
-                            aria-label="Choose export format"
-                            hidden>
+                    <label class="upload-button" for="importCSV">
+                        Import CSV
+                    </label>
 
-                            <button type="button" onclick="exportHistoryPDF()">
-                                PDF
-                            </button>
-
-                            <button type="button" onclick="exportHistoryExcel()">
-                                Excel
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                    
-                    
+                    <input
+                        type="file"
+                        id="importCSV"
+                        accept=".csv,text/csv"
+                        hidden
+                    >
 
                 </div>
         </section>
@@ -1007,7 +1003,7 @@
 
 <!-- LEAFLET JAVASCRIPT -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
+<script src="settings.js"></script>
 <!-- APPLICATION JAVASCRIPT -->
 <script src="app.js"></script>
 
