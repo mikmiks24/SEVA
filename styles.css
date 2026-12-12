@@ -1275,3 +1275,24 @@ body.sidebar-collapsed .main-content {
         max-width: none;
     }
 }
+
+.nav-svg {
+    width: 18px;
+    height: 18px;
+    padding: 1px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 50;
+}
+
+/* Settings icon (filled inline SVG) */
+.nav-svg-solid {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    fill: currentColor;
+    stroke: currentColor;     
+    stroke-width: 0.6;        
+    stroke-linejoin: round;
+}
