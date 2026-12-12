@@ -1902,3 +1902,23 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb {
 html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     background: #52769D;
 }
+
+.nav-svg {
+    width: 20px;
+    height: 20px;
+    padding: 1px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 48;
+}
+
+.nav-svg-solid {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    fill: currentColor;
+    stroke: currentColor;     /* was: none */
+    stroke-width: 0.6;        /* thickness: adjust this number */
+    stroke-linejoin: round;   /* keeps the gear's corners smooth */
+}
