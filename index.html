@@ -9,6 +9,7 @@
     <title>SEVA | Seismic Monitoring Dashboard</title>
 
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="settings.css">
 
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-bold-straight/css/uicons-bold-straight.css">
     <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/4.0.0/uicons-bold-rounded/css/uicons-bold-rounded.css">
@@ -88,6 +89,8 @@
                 <i class="fi fi-br-document"></i>
                 <span>Seismic History</span>
             </a>
+
+
 
         </nav>
 
@@ -829,11 +832,168 @@
                     
 
                 </div>
+        </section>
 
+</div>
+
+                <div id="settingsView" class="page-view hidden">
+
+    <header class="topbar">
+        <div>
+            <p class="eyebrow">SEVA / SETTINGS</p>
+            <h1>Settings</h1>
+            <p>Changes are saved automatically as you make them.</p>
+        </div>
+    </header>
+
+    <div class="st-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="search" id="stSearch" placeholder="Search settings, e.g. sound, theme, password" autocomplete="off" aria-label="Search settings">
+    </div>
+
+    <div class="st-layout" id="stLayout">
+
+        <nav class="st-menu" aria-label="Settings categories">
+            <button type="button" class="st-tab active" data-tab="notifications">
+                <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><span>Notifications</span>
+            </button>
+            <button type="button" class="st-tab" data-tab="display">
+                <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Display</span>
+            </button>
+            <button type="button" class="st-tab" data-tab="security">
+                <svg viewBox="0 0 24 24"><path d="M12 2l8 3v7c0 5-3.5 8-8 10-4.5-2-8-5-8-10V5z"/><path d="M9 12l2 2 4-4"/></svg><span>Account and Security</span>
+            </button>
+            <button type="button" class="st-tab" data-tab="about">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span>About SEVA</span>
+            </button>
+        </nav>
+
+        <div class="st-panels">
+
+            <!-- NOTIFICATIONS -->
+            <section class="dashboard-section st-panel active" data-panel="notifications">
+                <h2>Notifications</h2>
+                <p class="section-description">Choose how SEVA warns you when a building is under stress.</p>
+
+                <div class="st-row col">
+                    <div class="st-info"><strong>Which alerts should I see?</strong><span>Pick how early you want to be warned.</span></div>
+                    <div class="st-cards" role="radiogroup" aria-label="Alert level">
+                        <label class="st-opt"><input type="radio" name="alertLevel" data-pref="alertLevel" value="all"><span class="st-opt-body"><i class="dot y"></i><b>Elevated and breached</b><small>Warn me early, before a building reaches its limit.</small></span></label>
+                        <label class="st-opt"><input type="radio" name="alertLevel" data-pref="alertLevel" value="breached"><span class="st-opt-body"><i class="dot r"></i><b>Breached only</b><small>Only tell me when a tolerance is exceeded.</small></span></label>
+                        <label class="st-opt"><input type="radio" name="alertLevel" data-pref="alertLevel" value="off"><span class="st-opt-body"><i class="dot g"></i><b>Muted</b><small>No pop-ups or sounds. Statuses still update.</small></span></label>
+                    </div>
+                </div>
+
+                <div class="st-row">
+                    <div class="st-info"><strong>On-screen banner</strong><span>Show a message at the bottom of the screen when an alert happens.</span></div>
+                    <label class="switch"><input type="checkbox" data-pref="banner" aria-label="On-screen banner"><span class="slider"></span></label>
+                </div>
+
+                <div class="st-row">
+                    <div class="st-info"><strong>Sound alert</strong><span>Play a short tone with each alert.</span></div>
+                    <label class="switch"><input type="checkbox" data-pref="sound" aria-label="Sound alert"><span class="slider"></span></label>
+                </div>
+
+                <div class="st-row col" id="stToneBox">
+                    <div class="st-info"><strong>Ringtone</strong><span>Choose the sound used for alerts. Press play to preview it.</span></div>
+                    <div class="st-tones">
+                        <div class="st-tone"><label><input type="radio" name="ringtone" data-pref="ringtone" value="beep"><span>Beep</span></label><button type="button" class="st-play" data-play="beep" aria-label="Preview Beep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+                        <div class="st-tone"><label><input type="radio" name="ringtone" data-pref="ringtone" value="pulse"><span>Pulse</span></label><button type="button" class="st-play" data-play="pulse" aria-label="Preview Pulse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+                        <div class="st-tone"><label><input type="radio" name="ringtone" data-pref="ringtone" value="chime"><span>Chime</span></label><button type="button" class="st-play" data-play="chime" aria-label="Preview Chime"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+                        <div class="st-tone"><label><input type="radio" name="ringtone" data-pref="ringtone" value="siren"><span>Siren</span></label><button type="button" class="st-play" data-play="siren" aria-label="Preview Siren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+                        <div class="st-tone"><label><input type="radio" name="ringtone" data-pref="ringtone" value="alarm"><span>Alarm bell</span></label><button type="button" class="st-play" data-play="alarm" aria-label="Preview Alarm bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+                        <div class="st-tone"><label><input type="radio" name="ringtone" data-pref="ringtone" value="custom"><span>Custom sound<em id="stToneName">No file chosen</em></span></label><label class="btn-secondary st-upload">Choose file<input type="file" id="stToneFile" accept="audio/*" hidden></label><button type="button" class="st-play" data-play="custom" aria-label="Preview custom sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+                    </div>
+                    <label class="st-vol">Volume <input type="range" data-pref="volume" min="0" max="100" step="5"><output id="stVolVal">70%</output></label>
+                </div>
             </section>
 
-        </div>
+            <!-- DISPLAY -->
+            <section class="dashboard-section st-panel" data-panel="display">
+                <h2>Display</h2>
+                <p class="section-description">Make the dashboard comfortable for your eyes and your workflow.</p>
 
+                <div class="st-row col">
+                    <div class="st-info"><strong>Theme</strong><span>Match your device, or pick a look.</span></div>
+                    <div class="st-cards" role="radiogroup" aria-label="Theme">
+                        <label class="st-opt"><input type="radio" name="theme" data-pref="theme" value="light"><span class="st-opt-body"><i class="mini mini-light"><u></u><u></u></i><b>Light</b></span></label>
+                        <label class="st-opt"><input type="radio" name="theme" data-pref="theme" value="dark"><span class="st-opt-body"><i class="mini mini-dark"><u></u><u></u></i><b>Dark</b></span></label>
+                        <label class="st-opt"><input type="radio" name="theme" data-pref="theme" value="system"><span class="st-opt-body"><i class="mini mini-system"><u></u><u></u></i><b>Match device</b></span></label>
+                    </div>
+                </div>
+
+
+                <div class="st-row">
+                    <div class="st-info"><strong>Show map legend</strong><span>The Normal, Elevated and Breached key under each map.</span></div>
+                    <label class="switch"><input type="checkbox" data-pref="legend" aria-label="Show map legend"><span class="slider"></span></label>
+                </div>
+
+                <div class="st-row">
+                    <div class="st-info"><strong>Opening page</strong><span>The page you see first when SEVA opens.</span></div>
+                    <select class="st-select" data-pref="startPage" aria-label="Opening page">
+                        <option value="dashboardView">Dashboard</option>
+                        <option value="activityMonitoringView">Activity Monitoring</option>
+                        <option value="buildingMonitoringView">Building Monitoring</option>
+                        <option value="sensorReadingsView">Sensor Readings</option>
+                        <option value="historyView">Seismic History</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- ACCOUNT AND SECURITY -->
+            <section class="dashboard-section st-panel" data-panel="security">
+                <h2>Account and Security</h2>
+                <p class="section-description">Manage who you are in SEVA and keep your account safe.</p>
+
+                <div class="st-row col">
+                    <div class="st-profile">
+                        <div class="st-avatar" id="stAvatar">AP</div>
+                        <div class="st-fields">
+                            <label>Display name<input type="text" data-pref="name" maxlength="40" autocomplete="off"></label>
+                            <label>Email address<input type="email" data-pref="email" placeholder="name@example.com" autocomplete="off"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="st-row">
+                    <div class="st-info"><strong>Two-step sign-in</strong><span>Ask for a code from your phone when signing in.</span></div>
+                    <label class="switch"><input type="checkbox" data-pref="twoFactor" aria-label="Two-step sign-in"><span class="slider"></span></label>
+                </div>
+
+                <div class="st-row col">
+                    <div class="st-info"><strong>Change password</strong><span>Use at least 8 characters. A mix of letters, numbers and symbols is stronger.</span></div>
+                    <div class="st-pw">
+                        <label>Current password<input type="password" id="pwOld" autocomplete="current-password"></label>
+                        <label>New password<input type="password" id="pwNew" autocomplete="new-password"></label>
+                        <div class="st-meter" aria-hidden="true"><i id="pwBar"></i></div>
+                        <small id="pwLabel" class="st-hint">Enter a new password</small>
+                        <label>Confirm new password<input type="password" id="pwConfirm" autocomplete="new-password"></label>
+                        <div class="st-pw-actions"><button type="button" id="pwSave">Update password</button><span id="pwMsg" role="status" aria-live="polite"></span></div>
+                    </div>
+                </div>
+
+                <div class="st-row">
+                    <div class="st-info"><strong>Sign out everywhere</strong><span>End your session on every other device.</span></div>
+                    <button type="button" class="btn-secondary" id="stSignOut">Sign out other devices</button>
+                </div>
+            </section>
+
+            <!-- ABOUT SEVA -->
+            <section class="dashboard-section st-panel" data-panel="about">
+                <h2>About SEVA</h2>
+                <p class="section-description">Information about the system.</p>
+
+                <div class="st-row st-kv"><strong>System Name</strong><span>SEVA &ndash; Seismic Monitoring System</span></div>
+                <div class="st-row st-kv"><strong>System Description</strong><span>SEVA monitors ground shaking in the barangay&rsquo;s registered buildings. It records Peak Ground Acceleration (PGA), compares it with each building&rsquo;s tolerance, and shows whether the building is Normal, Elevated or Breached so that officials can respond quickly.</span></div>
+                <div class="st-row st-kv"><strong>System Version</strong><span><b class="st-tag">Version 1.0.0</b></span></div>
+                <div class="st-row st-kv"><strong>Monitoring Location</strong><span class="st-loc"><input type="text" data-pref="location" maxlength="80" placeholder="Barangay, City" aria-label="Monitoring location" autocomplete="off"><small>Shown in the dashboard header. Press Enter or click away to save.</small></span></div>
+                <div class="st-row st-kv"><strong>Help and Support</strong><span>Need help using SEVA? Ask your system administrator for the user guide, or contact the team at <a href="mailto:seva.support@example.com">seva.support@example.com</a>.</span></div>
+            </section>
+
+            <p class="st-empty" id="stEmpty" hidden>No settings match your search.</p>
+        </div>
+    </div>
+</div>
 
         <!-- FOOTER -->
         <footer>
@@ -847,14 +1007,6 @@
 
 <!-- LEAFLET JAVASCRIPT -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<!-- PDF EXPORT LIBRARIES -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
-
-<!-- EXCEL EXPORT LIBRARY -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <!-- APPLICATION JAVASCRIPT -->
 <script src="app.js"></script>

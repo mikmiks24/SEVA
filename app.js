@@ -1863,13 +1863,18 @@ function simulateSensorData() {
 
     // Refresh history table and filters
     filterHistoryRecords();
+    
+
+    // Settings: show the alert banner and play the ringtone
+    if (typeof sevaNotify === "function") {
+        sevaNotify(buildings);
+    }
 
 }
 
-
-// =====================================
-// INITIALIZE APPLICATION
-// =====================================
+/* =====================================
+   INITIALIZE APPLICATION
+===================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
 
