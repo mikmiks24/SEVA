@@ -7,6 +7,7 @@
 
     <title>SEVA | Seismic Monitoring Dashboard</title>
 
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="settings.css">
 
@@ -17,8 +18,8 @@
     <link rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js (vendored locally so graphs work offline) -->
+    <script src="vendor/chart.umd.min.js"></script>
 </head>
 
 <body>
@@ -117,6 +118,17 @@
     <!-- MAIN CONTENT -->
     <main class="main-content">
 
+        <!-- EVENT NOTIFICATION BANNER (visible only when an event triggers) -->
+        <div id="criticalEventBanner" class="critical-banner hidden" role="alert" aria-live="assertive" tabindex="0">
+            <div class="critical-banner-left">
+                <span class="critical-banner-dot" aria-hidden="true"></span>
+                <strong id="criticalBannerText" class="critical-banner-text">CRITICAL MOTION DETECTED</strong>
+            </div>
+            <button type="button" id="reviewCriticalEventBtn" class="critical-banner-btn">
+                Review Event
+            </button>
+        </div>
+
         <!-- =====================================
              DASHBOARD
         ====================================== -->
@@ -127,11 +139,9 @@
             <header class="topbar">
 
                 <div>
-                    <p class="eyebrow">SEVA MONITORING SYSTEM</p>
-
                     <h1>Monitoring Dashboard</h1>
 
-                    <p>Barangay BF Homes, Parañaque City</p>
+                    <p data-location>Barangay BF Homes, Parañaque City</p>
                 </div>
 
                 <div class="user-info">
@@ -154,10 +164,20 @@
                         <h2>Seismic Monitoring Overview</h2>
                     </div>
 
-                    <span class="live-label">
-                        <span></span>
-                        Monitoring Overview
-                    </span>
+                    <div class="relay-badges">
+                        <span id="overviewRelayBadge" class="telemetry-pill pill-muted">
+                            Connecting...
+                        </span>
+                        <span id="overviewMutedBadge" class="telemetry-pill pill-muted-state hidden">
+                            MUTED
+                        </span>
+                        <span id="overviewDrillBadge" class="telemetry-pill pill-drill hidden">
+                            DRILL
+                        </span>
+                        <span id="overviewBenchBadge" class="telemetry-pill pill-bench hidden">
+                            Bench / Pending Shake Verification
+                        </span>
+                    </div>
 
                 </div>
 
@@ -178,7 +198,7 @@
                     <article class="card danger-card">
                         <p>Affected Buildings</p>
                         <h3 id="affectedBuildings">0</h3>
-                        <small>Buildings requiring attention</small>
+                        <small>Elevated or breached status</small>
                     </article>
 
                     <article class="card">
@@ -187,6 +207,21 @@
                         <small>Registered buildings</small>
                     </article>
 
+                </div>
+
+                <!-- OPERATOR SOUND & DRILL CONTROLS -->
+                <div class="operator-controls-panel" aria-label="Operator sound and drill controls">
+                    <div class="operator-actions-bar">
+                        <div class="operator-actions-group">
+                            <button type="button" class="btn-secondary operator-btn" data-control="mute-buzzer" id="btnMuteBuzzerBar">
+                                Mute Sound
+                            </button>
+                            <button type="button" class="btn-secondary operator-btn" data-control="drill-mode" id="btnDrillModeBar">
+                                Drill Mode: Off
+                            </button>
+                        </div>
+                    </div>
+                    <p id="operatorControlStatus" class="operator-status hidden" role="status" aria-live="polite"></p>
                 </div>
 
             </section>
@@ -205,7 +240,7 @@
                     </div>
 
                     <p class="section-description">
-                        Building locations and their current seismic status.
+                        Building locations and status. Press Home to recenter.
                     </p>
 
                     <div id="map"></div>
@@ -228,6 +263,11 @@
                             Breached
                         </span>
 
+                        <span>
+                            <i class="legend-dot offline-dot"></i>
+                            Offline
+                        </span>
+
                     </div>
 
                 </section>
@@ -236,22 +276,28 @@
                 <!-- ACTIVITY GRAPH -->
                 <section id="analytics" class="dashboard-section">
 
-                    <div class="section-heading">
+                    <div class="section-heading chart-header">
                         <div>
                             <h2>Activity Graph</h2>
+                        </div>
+
+                        <div class="chart-readouts" aria-label="Activity graph telemetry readouts">
+                            <span class="chart-readout">Latest: <strong id="chartLatestReadout">--</strong></span>
+                            <span class="chart-readout">Peak: <strong id="chartPeakReadout">--</strong></span>
+                            <span class="chart-readout chart-readout-gate">Gate: <strong>0.015 g</strong></span>
                         </div>
                     </div>
 
                     <p class="section-description">
-                        Continuously updating Peak Ground Acceleration (PGA) waveform.
+                        Ground acceleration trace from the primary seismic unit.
                     </p>
 
                     <div class="chart-container">
                         <canvas id="seismicChart"></canvas>
                     </div>
 
-                    <p class="chart-note">
-                        PGA waveform (m/s²) · Simulated demonstration signal.
+                    <p id="chartFooterStatus" class="chart-note">
+                        Waiting for telemetry...
                     </p>
 
                 </section>
@@ -272,8 +318,7 @@
                 </div>
 
                 <p class="section-description">
-                    Monitor the PGA readings, predefined building tolerance,
-                    location, and current condition of registered buildings.
+                    PGA readings, building tolerance, and current status.
                 </p>
 
                 <div class="table-container">
@@ -321,8 +366,7 @@
                 </div>
 
                 <p class="section-description">
-                    Displays the latest acceleration measurements obtained
-                    from the seismic sensing unit.
+                    Latest ground acceleration measurements.
                 </p>
 
                 <div class="cards sensor-cards">
@@ -350,6 +394,83 @@
                         <h3 id="zValue">0.000</h3>
                         <small>m/s²</small>
                     </article>
+
+                </div>
+
+                <!-- SIGNAL STATUS & GATE -->
+                <div class="relay-telemetry-panel" aria-label="Signal status and gate summary">
+
+                    <div class="relay-panel-header">
+
+                        <div>
+                            <h3>Signal Status &amp; Gate</h3>
+                            <p class="relay-panel-subtitle">
+                                Acceleration thresholds and noise gate summary
+                            </p>
+                        </div>
+
+                        <div class="relay-badges">
+
+                            <span id="relaySourceBadge" class="telemetry-pill pill-muted">
+                                Connecting...
+                            </span>
+
+                            <span id="relayMutedBadge" class="telemetry-pill pill-muted-state hidden">
+                                MUTED
+                            </span>
+
+                            <span id="relayDrillBadge" class="telemetry-pill pill-drill hidden">
+                                DRILL
+                            </span>
+
+                            <span id="benchVerificationBadge" class="telemetry-pill pill-bench hidden">
+                                Bench / Pending Shake Verification
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <div class="cards relay-cards">
+
+                        <article class="card">
+                            <p>Delta Acceleration</p>
+                            <h3 id="deltaGValue">--</h3>
+                            <small>g · Warn ≥ 0.08 | Crit ≥ 0.20</small>
+                        </article>
+
+                        <article class="card">
+                            <p>20-Sample RMS</p>
+                            <h3 id="rmsGValue">--</h3>
+                            <small>g · Gate: 0.015 g</small>
+                        </article>
+
+                        <article class="card">
+                            <p>Noise Gate</p>
+                            <div class="telemetry-card-value">
+                                <span id="gateStatusBadge" class="telemetry-pill pill-muted">--</span>
+                            </div>
+                            <small>GATED vs PASS</small>
+                        </article>
+
+                        <article class="card">
+                            <p>Alert State</p>
+                            <div class="telemetry-card-value">
+                                <span id="relayStateBadge" class="telemetry-pill pill-muted">--</span>
+                            </div>
+                            <small id="relayAgeNote">Last update: --</small>
+                        </article>
+
+                    </div>
+
+                    <div class="relay-controls-bar" aria-label="Operator sound and drill controls">
+                        <button type="button" class="btn-secondary relay-control-btn" data-control="mute-buzzer" id="btnMuteBuzzer">
+                            Mute Sound
+                        </button>
+                        <button type="button" class="btn-secondary relay-control-btn" data-control="drill-mode" id="btnDrillMode">
+                            Drill Mode: Off
+                        </button>
+                    </div>
 
                 </div>
 
@@ -428,8 +549,6 @@
             <header class="topbar">
 
                 <div>
-                    <p class="eyebrow">SEVA / MONITORING</p>
-
                     <h1>Activity Monitoring</h1>
 
                     <p>
@@ -452,7 +571,7 @@
                     </div>
 
                     <p class="section-description">
-                        Building locations and their current seismic status.
+                        Building locations and status. Press Home to recenter.
                     </p>
 
                     <div id="activityMap"></div>
@@ -474,6 +593,11 @@
                             Breached
                         </span>
 
+                        <span>
+                            <i class="legend-dot offline-dot"></i>
+                            Offline
+                        </span>
+
                     </div>
 
                 </section>
@@ -482,22 +606,28 @@
                 <!-- ACTIVITY GRAPH SECTION -->
                 <section class="dashboard-section">
 
-                    <div class="section-heading">
+                    <div class="section-heading chart-header">
                         <div>
                             <h2>Activity Graph</h2>
+                        </div>
+
+                        <div class="chart-readouts" aria-label="Activity graph telemetry readouts">
+                            <span class="chart-readout">Latest: <strong id="chartLatestReadoutPage">--</strong></span>
+                            <span class="chart-readout">Peak: <strong id="chartPeakReadoutPage">--</strong></span>
+                            <span class="chart-readout chart-readout-gate">Gate: <strong>0.015 g</strong></span>
                         </div>
                     </div>
 
                     <p class="section-description">
-                        Continuously updating Peak Ground Acceleration (PGA) waveform.
+                        Ground acceleration trace from the primary seismic unit.
                     </p>
 
                     <div class="chart-container">
                         <canvas id="activityChart"></canvas>
                     </div>
 
-                    <p class="chart-note">
-                        PGA waveform (m/s²) · Simulated demonstration signal.
+                    <p id="chartFooterStatusPage" class="chart-note">
+                        Waiting for telemetry...
                     </p>
 
                 </section>
@@ -516,8 +646,6 @@
             <header class="topbar">
 
                 <div>
-                    <p class="eyebrow">SEVA / BUILDINGS</p>
-
                     <h1>Building Monitoring</h1>
 
                     <p>Current seismic condition of registered buildings.</p>
@@ -554,6 +682,11 @@
                     <div class="bm-tile breached">
                         <span>Breached</span>
                         <strong id="bmBreached">0</strong>
+                    </div>
+
+                    <div class="bm-tile offline">
+                        <span>Offline</span>
+                        <strong id="bmOffline">0</strong>
                     </div>
 
                 </div>
@@ -644,8 +777,6 @@
             <header class="topbar">
 
                 <div>
-                    <p class="eyebrow">SEVA / SENSOR DATA</p>
-
                     <h1>Sensor Readings</h1>
 
                     <p>
@@ -670,8 +801,7 @@
                 </div>
 
                 <p class="section-description">
-                    Displays the latest Peak Ground Acceleration (PGA) and
-                    acceleration measurements along the X, Y, and Z axes.
+                    Latest ground acceleration measurements.
                 </p>
 
                 <div class="cards sensor-cards">
@@ -702,6 +832,83 @@
 
                 </div>
 
+                <!-- SIGNAL STATUS & GATE (SENSOR READINGS PAGE) -->
+                <div class="relay-telemetry-panel" aria-label="Signal status and gate summary">
+
+                    <div class="relay-panel-header">
+
+                        <div>
+                            <h3>Signal Status &amp; Gate</h3>
+                            <p class="relay-panel-subtitle">
+                                Acceleration thresholds and noise gate summary
+                            </p>
+                        </div>
+
+                        <div class="relay-badges">
+
+                            <span id="relaySourceBadgePage" class="telemetry-pill pill-muted">
+                                Connecting...
+                            </span>
+
+                            <span id="relayMutedBadgePage" class="telemetry-pill pill-muted-state hidden">
+                                MUTED
+                            </span>
+
+                            <span id="relayDrillBadgePage" class="telemetry-pill pill-drill hidden">
+                                DRILL
+                            </span>
+
+                            <span id="benchVerificationBadgePage" class="telemetry-pill pill-bench hidden">
+                                Bench / Pending Shake Verification
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <div class="cards relay-cards">
+
+                        <article class="card">
+                            <p>Delta Acceleration</p>
+                            <h3 id="deltaGValuePage">--</h3>
+                            <small>g · Warn ≥ 0.08 | Crit ≥ 0.20</small>
+                        </article>
+
+                        <article class="card">
+                            <p>20-Sample RMS</p>
+                            <h3 id="rmsGValuePage">--</h3>
+                            <small>g · Gate: 0.015 g</small>
+                        </article>
+
+                        <article class="card">
+                            <p>Noise Gate</p>
+                            <div class="telemetry-card-value">
+                                <span id="gateStatusBadgePage" class="telemetry-pill pill-muted">--</span>
+                            </div>
+                            <small>GATED vs PASS</small>
+                        </article>
+
+                        <article class="card">
+                            <p>Alert State</p>
+                            <div class="telemetry-card-value">
+                                <span id="relayStateBadgePage" class="telemetry-pill pill-muted">--</span>
+                            </div>
+                            <small id="relayAgeNotePage">Last update: --</small>
+                        </article>
+
+                    </div>
+
+                    <div class="relay-controls-bar" aria-label="Operator sound and drill controls">
+                        <button type="button" class="btn-secondary relay-control-btn" data-control="mute-buzzer" id="btnMuteBuzzerPage">
+                            Mute Sound
+                        </button>
+                        <button type="button" class="btn-secondary relay-control-btn" data-control="drill-mode" id="btnDrillModePage">
+                            Drill Mode: Off
+                        </button>
+                    </div>
+
+                </div>
+
             </section>
 
         </div>
@@ -716,8 +923,6 @@
             <header class="topbar">
 
                 <div>
-                    <p class="eyebrow">SEVA / RECORDS</p>
-
                     <h1>Seismic Activity History</h1>
 
                     <p>Complete records of detected seismic readings.</p>
@@ -873,7 +1078,6 @@
 
             <header class="topbar">
                 <div>
-                    <p class="eyebrow">SEVA / SETTINGS</p>
                     <h1>Settings</h1>
                     <p>Changes are saved automatically as you make them.</p>
                 </div>
@@ -1367,6 +1571,45 @@
 
 </div>
 
+<!-- EVENT DECISION & TWO-STEP CONFIRMATION MODAL -->
+<div id="criticalEventModal" class="seva-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="criticalDecisionHeader">
+    <div class="seva-modal-dialog" id="criticalModalDialog">
+        <div id="modalStepDecision">
+            <div class="seva-modal-header">
+                <h2 id="criticalDecisionHeader">Seismic Event Alert</h2>
+                <button type="button" id="criticalModalCloseBtn" class="seva-modal-close" aria-label="Close">&times;</button>
+            </div>
+            <p id="criticalDecisionBody" class="seva-modal-meta">
+                Unusual ground motion detected. Choose whether to dismiss this alert as a false alarm or initiate an emergency.
+            </p>
+            <div class="seva-modal-actions">
+                <button type="button" class="btn-secondary" data-event-action="dismiss-false-alarm" id="btnDecisionDismiss">
+                    Dismiss: False Alarm
+                </button>
+                <button type="button" class="btn-danger" data-event-action="initiate-emergency" id="btnDecisionEmergency">
+                    Initiate Emergency
+                </button>
+            </div>
+        </div>
+
+        <div id="modalStepConfirm" class="hidden">
+            <div class="seva-modal-header">
+                <h2 id="criticalConfirmHeader">Confirm Action</h2>
+                <button type="button" id="criticalConfirmCloseBtn" class="seva-modal-close" aria-label="Close">&times;</button>
+            </div>
+            <p id="criticalConfirmBody" class="seva-modal-meta"></p>
+            <div class="seva-modal-actions">
+                <button type="button" id="btnConfirmCancel" class="btn-secondary">
+                    Cancel
+                </button>
+                <button type="button" id="btnConfirmSubmit" class="btn-danger">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 
 <!-- LEAFLET JAVASCRIPT -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1376,7 +1619,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
 
 <!-- EXCEL EXPORT LIBRARY -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 <!-- SETTINGS JAVASCRIPT -->
 <script src="settings.js"></script>
