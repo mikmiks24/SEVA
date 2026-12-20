@@ -1,0 +1,6 @@
+Add unit tests for SEVA relay API and implement baseline 1D CNN training script
+
+- Created `test_relay_api.py` to include fixture and edge-case tests for the SEVA relay telemetry backend.
+- Implemented various test cases to validate the relay API's behavior under different conditions, including fixture fallback, monotonic timestamps, stale and offline conditions, and handling of partial CSV lines.
+- Added `train_1d_cnn.py` for training a 1D CNN model on seismic data, including data loading, model definition, training loop, and evaluation metrics.
+- Introduced event-aware sampling and hard-negative mining strategies to improve model performance.

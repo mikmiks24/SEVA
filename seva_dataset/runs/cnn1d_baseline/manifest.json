@@ -1,0 +1,46 @@
+{
+  "neg_ratio": 1.0,
+  "sigma_range_g": [
+    2e-05,
+    0.0001
+  ],
+  "proxy_windows_available": 27,
+  "splits": {
+    "train": {
+      "total": 1798,
+      "pos_event": 899,
+      "neg_total": 899,
+      "neg_proxy": 27,
+      "neg_synth": 872,
+      "shape": [
+        1798,
+        3000,
+        3
+      ]
+    },
+    "val": {
+      "total": 338,
+      "pos_event": 169,
+      "neg_total": 169,
+      "neg_proxy": 0,
+      "neg_synth": 169,
+      "shape": [
+        338,
+        3000,
+        3
+      ]
+    },
+    "test": {
+      "total": 608,
+      "pos_event": 304,
+      "neg_total": 304,
+      "neg_proxy": 0,
+      "neg_synth": 304,
+      "shape": [
+        608,
+        3000,
+        3
+      ]
+    }
+  }
+}

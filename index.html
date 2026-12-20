@@ -363,6 +363,94 @@
 
                 </div>
 
+                <!-- RELAY & GATE TELEMETRY -->
+                <div class="relay-telemetry-panel" aria-label="Relay and gate telemetry">
+
+                    <div class="relay-panel-header">
+
+                        <div>
+                            <h3>Relay &amp; Gate Telemetry</h3>
+                            <p class="relay-panel-subtitle">
+                                Active-low GPIO relay monitor &amp; 20-sample DC-removed RMS gate
+                            </p>
+                        </div>
+
+                        <div class="relay-badges">
+
+                            <span id="relaySourceBadge" class="telemetry-pill pill-muted">
+                                Waiting for API
+                            </span>
+
+                            <span id="towerWiredBadge" class="telemetry-pill pill-muted">
+                                Tower: Not Wired
+                            </span>
+
+                            <span id="benchVerificationBadge" class="telemetry-pill pill-bench hidden">
+                                Bench / Pending Shake Verification
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                    <div class="cards relay-cards">
+
+                        <article class="card">
+                            <p>Delta G (delta_g)</p>
+                            <h3 id="deltaGValue">--</h3>
+                            <small>g (WARN ≥ 0.08 | CRIT ≥ 0.20)</small>
+                        </article>
+
+                        <article class="card">
+                            <p>20-Sample RMS (rms_g)</p>
+                            <h3 id="rmsGValue">--</h3>
+                            <small>g (Gate: 0.015 g)</small>
+                        </article>
+
+                        <article class="card">
+                            <p>Gate Status (gate_status)</p>
+                            <div class="telemetry-card-value">
+                                <span id="gateStatusBadge" class="telemetry-pill pill-muted">--</span>
+                            </div>
+                            <small>GATED (&lt; 0.015 g) vs PASS</small>
+                        </article>
+
+                        <article class="card">
+                            <p>Relay State (state)</p>
+                            <div class="telemetry-card-value">
+                                <span id="relayStateBadge" class="telemetry-pill pill-muted">--</span>
+                            </div>
+                            <small id="relayAgeNote">Age: --</small>
+                        </article>
+
+                    </div>
+
+                    <div class="relay-flags-grid" role="group" aria-label="Active-low relay GPIO flags">
+
+                        <div id="relayFlagWarn" class="relay-flag">
+                            <span class="relay-flag-name">WARN · GPIO 27</span>
+                            <span class="relay-flag-value">--</span>
+                        </div>
+
+                        <div id="relayFlagCrit" class="relay-flag">
+                            <span class="relay-flag-name">CRIT · GPIO 22</span>
+                            <span class="relay-flag-value">--</span>
+                        </div>
+
+                        <div id="relayFlagBuzzer" class="relay-flag">
+                            <span class="relay-flag-name">BUZZER · GPIO 17</span>
+                            <span class="relay-flag-value">--</span>
+                        </div>
+
+                        <div id="relayFlagOk" class="relay-flag">
+                            <span class="relay-flag-name">OK · GPIO 23</span>
+                            <span class="relay-flag-value">--</span>
+                        </div>
+
+                    </div>
+
+                </div>
+
             </section>
 
 
