@@ -1,0 +1,135 @@
+File: D:\SM_DATABASE\III_CLUZON\EVT\2019\2019_0422_0910_PAC.EVT  Sep 8, 2021  15:23:38.393
+EVT Header, Version 1.30, S/N 6919
+ Etna  Stn: PAC  Site: 
+ 12  channel unit, 3 channel(s) selected:  1 2 3
+ Channel(s) triggered:  1 3
+Comment: DEFAULT PARAMETERS FAC+EEP/v3.04
+UserCodes:   0  0  0  0
+
+Main battery: 12.4V, charging, minimum alarm voltage: 12.0V
+   24 bit A/D with group delay: 0 msec
+Temperature: 37.8 deg.C
+
+Restart Source(s):
+None Known
+
+System Error(s):
+None Known
+
+I/O Error(s): 0
+
+Block File Transfer Buffer: Dynamic 256-2048
+
+Altus Time Source: GPS
+Event Start Time: Apr 22, 2019  09:10:39.000
+Event Trigger Time: Apr 22, 2019  09:10:39.000
+
+Samples per second: 100
+Duration: 456.0 seconds
+Pre-event: 40 seconds
+Minimum runtime: 0 seconds
+Post-event: 150 seconds
+Array propagation window: 0 seconds
+Storage: Primary A:, Secondary B:
+
+Digital Field Station: OFF
+
+Program versions: bootBlk 1.12, appBlk 3.04, dspBlk 1.02
+
+User input or GPS averaged:
+Instrument latitude: 15.216890 Degrees North
+Instrument longitude: 120.699173 Degrees East
+Instrument elevation: 91 Meters relative sea level
+
+GPS latitude: 15.21 Degrees North
+GPS longitude: 120.69 Degrees East
+GPS altitude: 99 Meters relative sea level
+
+Ch                    1               2               3
+  MaxPeak:        0.0234574V     -0.0084710V     -0.0079870V
+   at seconds:         0.030           0.160           0.200
+  MinPeak:       -0.0895107V     -0.0706488V     -0.0590754V
+   at seconds:         0.090           0.280           0.020
+  Mean:           0.0000000V      0.0000000V      0.0000000V
+  AcqOffset:      0.0000000V      0.0000000V      0.0000000V
+
+Ch                    1               2               3
+  Chan ID:            NS,             EW,             UD,
+  Sensors:     EpiSensor [a]   EpiSensor [a]   EpiSensor [a]
+                  s/n 39361       s/n 39362       s/n 39363
+  Mapped Channel:         1               2               3
+  Inverted:              no              no              no
+  Displace, N:            0               0               0
+  Displace, E:            0               0               0
+  Displace, U:            0               0               0
+  Alt,Azi(deg):     0,    0         0,    0         0,    0
+
+Ch                    1               2               3
+  Gain:                   1               1               1
+  Fullscale:          2.50V           2.50V           2.50V
+  Sensitivity:    1.2497V/g       1.2522V/g       1.2501V/g
+  Damping:           0.7000          0.7000          0.7000
+  NatFreq:         210.00Hz        206.00Hz        208.00Hz
+  EpiSensor only:
+   CalCoil:          0.0603          0.0603          0.0607
+   Sensor Gain:           1               1               1
+   Range:            2 [2g]          2 [2g]          2 [2g]
+   Sensed Range:     2 [2g]          2 [2g]          2 [2g]
+
+Ch                          1               2               3
+Trigger Threshold:       0.025%FS        0.025%FS        0.025%FS
+Detrigger Threshold:     0.020%FS        0.020%FS        0.020%FS
+Alarm Trig Threshold:    2.000%FS        2.000%FS        2.000%FS
+Votes:                          0               1               1
+
+External Trigger Votes: 1
+Keyboard Trigger Votes: 1
+Stream: Votes to trigger: 1, Votes to detrigger: 1
+
+GPS Free Field
+GPS turn on interval: 30 minute(s)
+GPS maximum on time: 30 minute(s)
+All times as set manually, or 0.00 hour(s) from UTC if from GPS
+Clock Source: GPS
+GPS Status byte decoded:
+  GPS present
+  GPS not locked
+GPS SOH byte:
+ Doing position fixes
+GPS updated the RTC 1 times since last reset
+Drift at last two RTC updates to UTC: 1 & 0 msec
+Last GPS update times were:
+  Jan 10, 2019  01:02:27.000 & none
+Last GPS turn on times were:
+  Apr 22, 2019  08:58:39.000 & Apr 22, 2019  08:28:38.000
+Last GPS lock times were:
+  Apr 22, 2019  09:13:32.000 & Apr 22, 2019  09:13:27.000
+Count of times GPS lock timed out: 3
+
+Modem strings [null terminated] from header:
+  Initialization: AT&FE0&C1S0=1S25=10&W
+  Dialing prefix: ATDT
+  Dialing suffix: 
+  Hangup command: ATH0
+  Callout message: 
+  Callout acknowledge message: 
+Cellular phone parameters:
+  CPPC duration: 0 minutes
+  CPPC warmup: 0 minutes
+  Cellular trigger disabled
+  Call-in windows times or timed event start times:
+   OFF     OFF     OFF     OFF     OFF  
+Checkin Time (callout): Not active
+Phone Numbers:
+  1:     2: 
+Auto answer/call modes:
+  None
+Wait for connection 45 seconds
+Pause 10 seconds between calls
+Extend pause between calls 0 minutes
+Max dial attempts: 10
+
+Ch                    NS              EW              UD
+  Peak-to-peak:    0.112968V       0.062178V       0.051088V
+
+

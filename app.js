@@ -64,8 +64,20 @@ const buildings = [
    GLOBAL VARIABLES
 ===================================== */
 
+const SEVA_API_BASE =
+    typeof window.SEVA_API_BASE === "string"
+        ? window.SEVA_API_BASE
+        : (window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "");
+
+const G_TO_MS2 = 9.80665;
+const RELAY_POLL_INTERVAL_MS = 1000;
+
+// Latest relay telemetry payload from /api/relay/latest
+let latestRelayTelemetry = null;
+
 // Complete seismic history
 let historyRecords = [];
+let importedHistoryRecords = [];
 
 // Leaflet map
 let map = null;
@@ -589,6 +601,61 @@ function updateSystemAlert() {
 
     if (!alertBox) {
 
+        return;
+
+    }
+
+
+    if (latestRelayTelemetry) {
+
+        const telemetry = latestRelayTelemetry;
+        const badgeHTML = telemetry.alarm_badge
+            ? ` <span class="alert-badge-inline">${escapeHTML(telemetry.alarm_badge)}</span>`
+            : "";
+
+        if (!telemetry.has_data || telemetry.id_ok !== 1) {
+
+            alertBox.className = "alert danger-alert";
+            alertBox.innerHTML =
+                "OFFLINE: Relay telemetry unavailable or ADXL355 ID check failed.";
+            return;
+
+        }
+
+        if (telemetry.state === "CRIT") {
+
+            alertBox.className = "alert danger-alert";
+            alertBox.innerHTML =
+                `CRITICAL ALARM (state=CRIT, delta_g=${Number(telemetry.delta_g).toFixed(4)} g` +
+                (telemetry.stale ? `, STALE ${Number(telemetry.age_s).toFixed(1)}s` : "") +
+                `).${badgeHTML}`;
+            return;
+
+        }
+
+        if (telemetry.state === "WARN") {
+
+            alertBox.className = "alert warning-alert";
+            alertBox.innerHTML =
+                `WARNING ALARM (state=WARN, delta_g=${Number(telemetry.delta_g).toFixed(4)} g` +
+                (telemetry.stale ? `, STALE ${Number(telemetry.age_s).toFixed(1)}s` : "") +
+                `).${badgeHTML}`;
+            return;
+
+        }
+
+        if (telemetry.stale) {
+
+            alertBox.className = "alert warning-alert";
+            alertBox.innerHTML =
+                `STALE TELEMETRY: Last sample age ${Number(telemetry.age_s).toFixed(1)}s exceeds 2.0s threshold.`;
+            return;
+
+        }
+
+        alertBox.className = "alert normal-alert";
+        alertBox.textContent =
+            `NORMAL: Relay monitor online (state=${telemetry.state}, gate=${telemetry.gate_status}).`;
         return;
 
     }
@@ -1799,6 +1866,7 @@ function setupCSVImport() {
 
 
                     historyRecords.unshift(record);
+                    importedHistoryRecords.unshift(record);
 
                     importedCount++;
 
@@ -1941,6 +2009,444 @@ function simulateSensorData() {
 
 
 /* =====================================
+   RELAY TELEMETRY POLLING & RENDERING
+===================================== */
+
+function setRelayFlagDisplay(elementId, isActive, rawLevel, activeKindClass) {
+
+    const container = document.getElementById(elementId);
+
+    if (!container) {
+
+        return;
+
+    }
+
+    const valueElement = container.querySelector(".relay-flag-value");
+
+    container.classList.remove("is-active", "flag-ok", "flag-warn", "flag-crit");
+
+    if (typeof isActive !== "boolean") {
+
+        if (valueElement) {
+
+            valueElement.textContent = "--";
+
+        }
+
+        return;
+
+    }
+
+    if (isActive) {
+
+        container.classList.add("is-active", activeKindClass);
+
+    }
+
+    if (valueElement) {
+
+        const pinLabel = rawLevel === 0 ? "LOW=0" : "HIGH=1";
+        valueElement.textContent = `${isActive ? "ACTIVE" : "OFF"} (${pinLabel})`;
+
+    }
+
+}
+
+
+function renderRelayLatest(data) {
+
+    latestRelayTelemetry = data;
+
+    const sourceBadge = document.getElementById("relaySourceBadge");
+    const towerBadge = document.getElementById("towerWiredBadge");
+    const benchBadge = document.getElementById("benchVerificationBadge");
+    const deltaGElement = document.getElementById("deltaGValue");
+    const rmsGElement = document.getElementById("rmsGValue");
+    const gateBadge = document.getElementById("gateStatusBadge");
+    const stateBadge = document.getElementById("relayStateBadge");
+    const ageNote = document.getElementById("relayAgeNote");
+
+    const pgaElement = document.getElementById("pgaValue");
+    const xElement = document.getElementById("xValue");
+    const yElement = document.getElementById("yValue");
+    const zElement = document.getElementById("zValue");
+    const onlineElement = document.getElementById("onlineSensors");
+    const offlineElement = document.getElementById("offlineSensors");
+    const transmissionElement = document.getElementById("lastTransmission");
+
+    if (sourceBadge) {
+
+        const sourceText = data.source === "live" ? "Live Log" : "Fixture Fallback";
+        const statusSuffix = data.offline
+            ? (data.id_ok !== 1 ? "OFFLINE" : "STALE")
+            : "ONLINE";
+
+        sourceBadge.textContent = `${sourceText} · ${statusSuffix}`;
+        sourceBadge.className = data.offline
+            ? "telemetry-pill pill-warn"
+            : "telemetry-pill pill-ok";
+
+    }
+
+    if (towerBadge) {
+
+        towerBadge.textContent = data.tower_wired ? "Tower: Wired" : "Tower: Not Wired";
+        towerBadge.className = data.tower_wired
+            ? "telemetry-pill pill-ok"
+            : "telemetry-pill pill-muted";
+
+    }
+
+    if (benchBadge) {
+
+        if (data.alarm_badge) {
+
+            benchBadge.textContent = data.alarm_badge;
+            benchBadge.classList.remove("hidden");
+
+        } else {
+
+            benchBadge.classList.add("hidden");
+
+        }
+
+    }
+
+    const hasData = Boolean(data.has_data);
+
+    if (deltaGElement) {
+
+        deltaGElement.textContent = hasData && typeof data.delta_g === "number"
+            ? data.delta_g.toFixed(4)
+            : "--";
+
+    }
+
+    if (rmsGElement) {
+
+        rmsGElement.textContent = hasData && typeof data.rms_g === "number"
+            ? data.rms_g.toFixed(4)
+            : "--";
+
+    }
+
+    if (gateBadge) {
+
+        const gate = hasData && data.gate_status ? data.gate_status : "--";
+        gateBadge.textContent = gate;
+
+        if (gate === "PASS") {
+
+            gateBadge.className = "telemetry-pill pill-pass";
+
+        } else if (gate === "GATED") {
+
+            gateBadge.className = "telemetry-pill pill-gated";
+
+        } else {
+
+            gateBadge.className = "telemetry-pill pill-muted";
+
+        }
+
+    }
+
+    if (stateBadge) {
+
+        const stateText = data.state || "OFFLINE";
+        stateBadge.textContent = stateText;
+
+        if (stateText === "CRIT") {
+
+            stateBadge.className = "telemetry-pill pill-crit";
+
+        } else if (stateText === "WARN") {
+
+            stateBadge.className = "telemetry-pill pill-warn";
+
+        } else if (stateText === "OK" || stateText === "NOMINAL") {
+
+            stateBadge.className = "telemetry-pill pill-ok";
+
+        } else {
+
+            stateBadge.className = "telemetry-pill pill-muted";
+
+        }
+
+    }
+
+    if (ageNote) {
+
+        if (!hasData || typeof data.age_s !== "number") {
+
+            ageNote.textContent = "Age: -- (offline)";
+
+        } else if (data.id_ok !== 1) {
+
+            ageNote.textContent = `Age: ${data.age_s.toFixed(1)}s · id_ok=0 (OFFLINE)`;
+
+        } else if (data.stale) {
+
+            ageNote.textContent = `Age: ${data.age_s.toFixed(1)}s · STALE (>2.0s)`;
+
+        } else {
+
+            ageNote.textContent = `Age: ${data.age_s.toFixed(1)}s · OK`;
+
+        }
+
+    }
+
+    const relays = data.relays || {};
+    const gpioLevels = data.gpio_levels || data.raw_gpio || {};
+
+    setRelayFlagDisplay("relayFlagWarn", relays.warn_27, gpioLevels.warn_27, "flag-warn");
+    setRelayFlagDisplay("relayFlagCrit", relays.crit_22, gpioLevels.crit_22, "flag-crit");
+    setRelayFlagDisplay("relayFlagBuzzer", relays.buzzer_17, gpioLevels.buzzer_17, "flag-crit");
+    setRelayFlagDisplay("relayFlagOk", relays.ok_23, gpioLevels.ok_23, "flag-ok");
+
+    if (hasData) {
+
+        const pgaMs2 = (data.delta_g || 0) * G_TO_MS2;
+
+        if (pgaElement) {
+            pgaElement.textContent = pgaMs2.toFixed(3);
+        }
+        if (xElement && typeof data.gx === "number") {
+            xElement.textContent = (data.gx * G_TO_MS2).toFixed(3);
+        }
+        if (yElement && typeof data.gy === "number") {
+            yElement.textContent = (data.gy * G_TO_MS2).toFixed(3);
+        }
+        if (zElement && typeof data.gz === "number") {
+            zElement.textContent = (data.gz * G_TO_MS2).toFixed(3);
+        }
+
+        if (buildings.length > 0) {
+
+            buildings[0].pga = Number(pgaMs2.toFixed(3));
+
+            if (data.offline) {
+
+                buildings[0].status = "Offline";
+
+            } else if (data.state === "CRIT") {
+
+                buildings[0].status = "Breached";
+
+            } else if (data.state === "WARN") {
+
+                buildings[0].status = "Elevated";
+
+            } else {
+
+                buildings[0].status = "Normal";
+
+            }
+
+        }
+
+    } else if (buildings.length > 0) {
+
+        buildings[0].status = "Offline";
+
+    }
+
+    if (onlineElement) {
+
+        onlineElement.textContent = data.offline ? 0 : 1;
+
+    }
+
+    if (offlineElement) {
+
+        offlineElement.textContent = data.offline ? 1 : 0;
+
+    }
+
+    if (transmissionElement) {
+
+        if (hasData && data.local_iso) {
+
+            const parsedDate = new Date(data.local_iso);
+            transmissionElement.textContent = Number.isNaN(parsedDate.getTime())
+                ? data.local_iso
+                : parsedDate.toLocaleTimeString();
+
+        } else {
+
+            transmissionElement.textContent = "Offline";
+
+        }
+
+    }
+
+    updateBuildingTable();
+    updateMapMarkers();
+    updateOverview();
+
+}
+
+
+function renderRelayHistory(historyPayload) {
+
+    const items = Array.isArray(historyPayload.items) ? historyPayload.items : [];
+
+    if (seismicChart) {
+
+        const chronological = items.slice(0, 15).reverse();
+
+        seismicChart.data.labels = chronological.map(item => {
+
+            const parsed = new Date(item.local_iso || item.utc_iso);
+            return Number.isNaN(parsed.getTime())
+                ? String(item.ts)
+                : parsed.toLocaleTimeString();
+
+        });
+
+        seismicChart.data.datasets[0].data = chronological.map(item =>
+            Number(((item.delta_g || 0) * G_TO_MS2).toFixed(3))
+        );
+
+        seismicChart.update();
+
+    }
+
+    const mappedStatus = item => {
+
+        if (item.id_ok !== 1) {
+            return "Offline";
+        }
+        if (item.state === "CRIT") {
+            return "Breached";
+        }
+        if (item.state === "WARN") {
+            return "Elevated";
+        }
+        return "Normal";
+
+    };
+
+    const relayHistoryRecords = items.map(item => {
+
+        const parsed = new Date(item.local_iso || item.utc_iso);
+        const timestamp = Number.isNaN(parsed.getTime())
+            ? Math.round((item.ts || 0) * 1000)
+            : parsed.getTime();
+
+        return {
+            timestamp,
+            building: "Barangay Hall (pi4-test1)",
+            street: `gate=${item.gate_status}, rms_g=${Number(item.rms_g).toFixed(4)}`,
+            pga: ((item.delta_g || 0) * G_TO_MS2).toFixed(3),
+            status: mappedStatus(item)
+        };
+
+    });
+
+    historyRecords = [...importedHistoryRecords, ...relayHistoryRecords].slice(0, 500);
+
+    const totalEvents = document.getElementById("totalEvents");
+    if (totalEvents) {
+
+        totalEvents.textContent = historyRecords.length;
+
+    }
+
+    filterHistoryRecords();
+
+}
+
+
+function renderRelayOfflineError(error) {
+
+    const sourceBadge = document.getElementById("relaySourceBadge");
+    const benchBadge = document.getElementById("benchVerificationBadge");
+    const stateBadge = document.getElementById("relayStateBadge");
+    const onlineElement = document.getElementById("onlineSensors");
+    const offlineElement = document.getElementById("offlineSensors");
+
+    if (sourceBadge) {
+
+        sourceBadge.textContent = "Backend Unreachable";
+        sourceBadge.className = "telemetry-pill pill-crit";
+
+    }
+
+    if (benchBadge) {
+
+        benchBadge.classList.add("hidden");
+
+    }
+
+    if (stateBadge) {
+
+        stateBadge.textContent = "OFFLINE";
+        stateBadge.className = "telemetry-pill pill-muted";
+
+    }
+
+    if (onlineElement) {
+
+        onlineElement.textContent = 0;
+
+    }
+
+    if (offlineElement) {
+
+        offlineElement.textContent = 1;
+
+    }
+
+    latestRelayTelemetry = {
+        has_data: false,
+        id_ok: 0,
+        offline: true,
+        stale: true,
+        tower_wired: false,
+        alarm_badge: null
+    };
+    updateSystemAlert();
+
+    console.warn("Relay telemetry fetch failed:", error);
+
+}
+
+
+async function pollRelayTelemetry() {
+
+    try {
+
+        const [latestRes, historyRes] = await Promise.all([
+            fetch(`${SEVA_API_BASE}/api/relay/latest`, { cache: "no-store" }),
+            fetch(`${SEVA_API_BASE}/api/relay/history?limit=100&order=desc`, { cache: "no-store" })
+        ]);
+
+        if (!latestRes.ok) {
+            throw new Error(`HTTP ${latestRes.status} on /api/relay/latest`);
+        }
+
+        const latestData = await latestRes.json();
+        renderRelayLatest(latestData);
+
+        if (historyRes.ok) {
+            const historyData = await historyRes.json();
+            renderRelayHistory(historyData);
+        }
+
+    } catch (error) {
+
+        renderRelayOfflineError(error);
+
+    }
+
+}
+
+
+/* =====================================
    INITIALIZE APPLICATION
 ===================================== */
 
@@ -1975,12 +2481,9 @@ document.addEventListener("DOMContentLoaded", function () {
     updateOverview();
 
 
-    // Initial simulated sensor readings
-    simulateSensorData();
-
-
-    // Update demonstration readings every 10 seconds
-    setInterval(simulateSensorData, 10000);
+    // Fetch live or fixture relay telemetry and poll every second
+    pollRelayTelemetry();
+    setInterval(pollRelayTelemetry, RELAY_POLL_INTERVAL_MS);
 
 
 });

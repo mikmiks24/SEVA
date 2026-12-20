@@ -1,0 +1,143 @@
+File: D:\SM_DATABASE\03_CLUZON\EVT\2013\2013_0404_0227_PCP.EVT  Mar 22, 2019  12:09:56.000
+EVT Header, Version 1.40, S/N 2044
+ K2  Stn: PCP  Site: 
+ 12  channel unit, 3 channel(s) selected:  1 2 3
+ Channel(s) triggered:  1 3
+Comment: DEFAULT PARAMETERS FAC+EEP/v2.97
+UserCodes:   0  0  0  0
+
+Main battery: 13.4V, charging, minimum alarm voltage: 12.0V
+   24 bit A/D with group delay: 0 msec
+Temperature: 38.3 deg.C
+
+Restart Source(s):
+None Known
+
+System Error(s):
+None Known
+
+I/O Error(s): 0
+
+Block File Transfer Buffer: Dynamic 256-2048
+
+Altus Time Source: GPS
+Event Start Time: Apr 4, 2013  02:27:06.000
+Event Trigger Time: Apr 4, 2013  02:27:17.900
+
+Samples per second: 100
+Duration: 207.0 seconds
+Pre-event: 40 seconds
+Minimum runtime: 0 seconds
+Post-event: 150 seconds
+Array propagation window: 0 seconds
+Storage: Primary A:, Secondary A:
+
+Digital Field Station: OFF
+
+Program versions: bootBlk 1.13, appBlk 2.97, dspBlk 9.03
+
+User input or GPS averaged:
+Instrument latitude: 15.560300 Degrees North
+Instrument longitude: 121.097000 Degrees East
+Instrument elevation: 41 Meters relative sea level
+
+GPS latitude: 15.56 Degrees North
+GPS longitude: 121.09 Degrees East
+GPS altitude: 118 Meters relative sea level
+
+Ch                    1               2               3
+  MaxPeak:       -0.0007451V      0.0030881V     -0.0007451V
+   at seconds:         0.000          21.600           0.000
+  MinPeak:       -0.0452715V     -0.0262105V     -0.0448823V
+   at seconds:        21.600          21.530          20.560
+  Mean:          -0.0277913V     -0.0114912V     -0.0393650V
+  AcqOffset:      0.0000000V      0.0000000V      0.0000000V
+
+Ch                    1               2               3
+  Chan ID:            NS,             EW,             UD,
+  Sensors:     EpiSensor [a]   EpiSensor [a]   EpiSensor [a]
+                   s/n 1296        s/n 1296        s/n 1296
+  Mapped Channel:         1               2               3
+  Inverted:              no              no              no
+  Displace, N:            0               0               0
+  Displace, E:            0               0               0
+  Displace, U:            0               0               0
+  Alt,Azi(deg):     0,    0         0,    0         0,    0
+
+Ch                    1               2               3
+  Gain:                   1               1               1
+  Fullscale:          2.50V           2.50V           2.50V
+  Sensitivity:    1.2500V/g       1.2500V/g       1.2500V/g
+  Damping:           0.0000          0.0000          0.0000
+  NatFreq:           0.00Hz          0.00Hz          0.00Hz
+  EpiSensor only:
+   CalCoil:          0.0600          0.0600          0.0600
+   Sensor Gain:           1               1               1
+   Range:            2 [2g]          2 [2g]          2 [2g]
+   Sensed Range:     2 [2g]          2 [2g]          2 [2g]
+
+Ch                          1               2               3
+Trigger Filter:        Classic SM      Classic SM      Classic SM
+Trigger Type:           Threshold       Threshold       Threshold
+ Trigger Threshold:      0.025%FS        0.025%FS        0.025%FS
+ Detrigger Threshold:    0.020%FS        0.020%FS        0.020%FS
+ STA Length(sec):            ----            ----            ----
+ LTA Length(sec):            ----            ----            ----
+ Trigger Ratio:              ----            ----            ----
+ Detrigger% of Trigger:      ----            ----            ----
+Alarm Trig Threshold:    2.000%FS        2.000%FS        2.000%FS
+Votes:                          1               1               1
+
+Anti-alias Filter: Non-Causal
+External Trigger Votes: 1
+Keyboard Trigger Votes: 1
+Stream: Votes to trigger: 1, Votes to detrigger: 1
+
+GPS Free Field
+GPS turn on interval: 30 minute(s)
+GPS maximum on time: 30 minute(s)
+All times as set manually, or 0.00 hour(s) from UTC if from GPS
+Clock Source: GPS
+GPS Status byte decoded:
+  GPS present
+  GPS not locked
+GPS SOH byte:
+ Doing position fixes
+GPS updated the RTC 15 times since last reset
+Drift at last two RTC updates to UTC: 0 & 0 msec
+Last GPS update times were:
+  Mar 14, 2013  09:30:58.000 & Mar 10, 2013  15:44:08.000
+Last GPS turn on times were:
+  Apr 4, 2013  02:07:59.000 & Apr 4, 2013  01:37:58.000
+Last GPS lock times were:
+  Apr 4, 2013  02:15:33.000 & Apr 4, 2013  02:13:03.000
+Count of times GPS lock timed out: 0
+
+Modem strings [null terminated] from header:
+  Initialization: AT&FE0&C1S0=1&W
+  Dialing prefix: ATDT
+  Dialing suffix: 
+  Hangup command: ATH0
+  Callout message: 
+  Callout acknowledge message: 
+Cellular phone parameters:
+  Cellular Phone Power Control (CPPC) output disabled
+  CPPC duration: 0 minutes
+  CPPC warmup: 0 minutes
+  Cellular trigger disabled
+  Call-in windows times or timed event start times:
+   OFF     OFF     OFF     OFF     OFF  
+Checkin Time (callout): Not active
+Phone Numbers:
+  1:     2: 
+Auto answer/call modes:
+  None
+Wait for connection 45 seconds
+Pause 10 seconds between calls
+Extend pause between calls 0 minutes
+Max dial attempts: 10
+
+Ch                    NS              EW              UD
+  Peak-to-peak:    0.035160V       0.029299V       0.011153V
+
+

@@ -1,0 +1,33 @@
+{
+  "best_epoch": 32,
+  "best_selection_score": 0.9767441860465116,
+  "best_val_f1": 0.9767441860465116,
+  "test": {
+    "precision": 0.9583333333333334,
+    "recall": 0.9078947368421053,
+    "f1": 0.9324324324324325,
+    "neg_fpr": 0.0375,
+    "noise_fpr_by_source": {
+      "real_quiet": 0.0,
+      "synth_adxl355": 0.039473684210526314
+    },
+    "per_event": {
+      "2022_1025_1459_M6.4_Abra": {
+        "n": 240,
+        "recall": 0.9416666666666667
+      },
+      "2023_1013_0024_M5.0_Batangas": {
+        "n": 64,
+        "recall": 0.78125
+      },
+      "home_quiet_01": {
+        "n": 16,
+        "false_positive_rate": 0.0
+      },
+      "noise_synth_test": {
+        "n": 304,
+        "false_positive_rate": 0.039473684210526314
+      }
+    }
+  }
+}

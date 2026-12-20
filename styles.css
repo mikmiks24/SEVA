@@ -521,6 +521,173 @@ tr:hover td {
 
 
 /* =====================================
+   RELAY & GATE TELEMETRY PANEL
+===================================== */
+
+.relay-telemetry-panel {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+}
+
+.relay-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.relay-panel-header h3 {
+    color: var(--secondary);
+    font-size: 16px;
+}
+
+.relay-panel-subtitle {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.relay-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.telemetry-pill {
+    display: inline-block;
+    padding: 5px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pill-muted {
+    background: #E2E3E5;
+    color: #41464B;
+}
+
+.pill-ok {
+    background: #D1E7DD;
+    color: #146C43;
+}
+
+.pill-warn {
+    background: #FFF3CD;
+    color: #856404;
+}
+
+.pill-crit {
+    background: #F8D7DA;
+    color: #842029;
+}
+
+.pill-gated {
+    background: #E7EEF8;
+    color: #1E4E8C;
+}
+
+.pill-pass {
+    background: #FCE8D5;
+    color: #9A4A00;
+}
+
+.pill-bench {
+    background: #FFE5B4;
+    color: #6B3E00;
+    border: 1px solid #E5A000;
+}
+
+.relay-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.relay-cards .card h3 {
+    font-size: 24px;
+}
+
+.telemetry-card-value {
+    margin-top: 10px;
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+}
+
+.relay-flags-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.relay-flag {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #FAFAFA;
+    font-size: 12px;
+}
+
+.relay-flag-name {
+    font-weight: 700;
+    color: var(--secondary);
+}
+
+.relay-flag-value {
+    font-weight: 700;
+    color: #555555;
+}
+
+.relay-flag.is-active {
+    background: #FFF5F5;
+    border-color: var(--primary);
+}
+
+.relay-flag.is-active.flag-ok {
+    background: #EDF7F1;
+    border-color: var(--green);
+}
+
+.relay-flag.is-active.flag-ok .relay-flag-value {
+    color: #146C43;
+}
+
+.relay-flag.is-active.flag-warn {
+    background: #FFF8E1;
+    border-color: var(--yellow);
+}
+
+.relay-flag.is-active.flag-warn .relay-flag-value {
+    color: #856404;
+}
+
+.relay-flag.is-active.flag-crit .relay-flag-value {
+    color: #842029;
+}
+
+.alert-badge-inline {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 3px 9px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #FFE5B4;
+    color: #6B3E00;
+    border: 1px solid #E5A000;
+    vertical-align: middle;
+}
+
+
+/* =====================================
    SYSTEM STATUS
 ===================================== */
 
@@ -770,7 +937,9 @@ footer {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .sensor-cards {
+    .sensor-cards,
+    .relay-cards,
+    .relay-flags-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
@@ -844,6 +1013,8 @@ footer {
 
     .summary-cards,
     .sensor-cards,
+    .relay-cards,
+    .relay-flags-grid,
     .status-cards,
     .dashboard-grid {
         grid-template-columns: 1fr;
