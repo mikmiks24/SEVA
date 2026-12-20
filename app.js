@@ -1,23 +1,7 @@
 
-/* =====================================
-   SEVA DASHBOARD JAVASCRIPT
-   PUP-INSPIRED RED AND WHITE THEME
-
-   DEMONSTRATION VERSION
-
-   NOTE:
-   Sensor values are simulated.
-   Actual Raspberry Pi 4 and ADXL355
-   integration is not yet implemented.
-===================================== */
-
-
-/* =====================================
-   SAMPLE BUILDING DATA
-
-   Replace the sample information with
-   verified building records and addresses.
-===================================== */
+// =====================================
+// BUILDING INFORMATION
+// =====================================
 
 const buildings = [
 
@@ -60,51 +44,39 @@ const buildings = [
 ];
 
 
-/* =====================================
-   GLOBAL VARIABLES
-===================================== */
+// =====================================
+// GLOBAL VARIABLES
+// =====================================
 
-const SEVA_API_BASE =
-    typeof window.SEVA_API_BASE === "string"
-        ? window.SEVA_API_BASE
-        : (window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "");
-
-const G_TO_MS2 = 9.80665;
-const RELAY_POLL_INTERVAL_MS = 1000;
-
-// Latest relay telemetry payload from /api/relay/latest
-let latestRelayTelemetry = null;
-
-// Complete seismic history
 let historyRecords = [];
-let importedHistoryRecords = [];
+let visibleHistoryRecords = [];
 
-// Leaflet map
-let map = null;
+let latestPGAReading = 0;
+let waveformPhase = 0;
+let waveformTimer = null;
 
-// Map markers
+const PGA_WAVEFORM_POINTS = 90;
+const PGA_WAVEFORM_INTERVAL_MS = 100;
+
+const maps = {};
 const mapMarkers = {};
-
-// Chart.js
-let seismicChart = null;
+const seismicCharts = {};
 
 
-/* =====================================
-   HTML ESCAPING
-===================================== */
+// =====================================
+// HTML ESCAPING
+// =====================================
 
 function escapeHTML(value) {
 
     return String(value ?? "").replace(/[&<>"']/g, character => {
 
         const replacements = {
-
             "&": "&amp;",
             "<": "&lt;",
             ">": "&gt;",
             '"': "&quot;",
             "'": "&#39;"
-
         };
 
         return replacements[character];
@@ -114,79 +86,73 @@ function escapeHTML(value) {
 }
 
 
-/* =====================================
-   PAGE NAVIGATION
-===================================== */
+// =====================================
+// PAGE NAVIGATION
+// =====================================
 
 function showPage(pageId) {
 
-    // Hide all pages
     document.querySelectorAll(".page-view").forEach(page => {
-
         page.classList.add("hidden");
-
     });
 
-
-    // Display selected page
     const selectedPage = document.getElementById(pageId);
 
     if (!selectedPage) {
-
         console.warn("Page not found:", pageId);
-
         return;
-
     }
 
     selectedPage.classList.remove("hidden");
 
-
-    // Update active sidebar link
     document.querySelectorAll(".sidebar nav a").forEach(link => {
-
         link.classList.remove("active");
-
     });
-
 
     const activeLink = document.querySelector(
         `.sidebar nav a[data-page="${pageId}"]`
     );
 
     if (activeLink) {
-
         activeLink.classList.add("active");
-
     }
 
+    const visibleMapId = {
+        dashboardView: "map",
+        activityMonitoringView: "activityMap"
+    }[pageId];
 
-    // Refresh map dimensions
-    if (pageId === "dashboardView" && map) {
+    if (visibleMapId) {
 
         setTimeout(() => {
 
-            map.invalidateSize();
+            if (maps[visibleMapId]) {
+                maps[visibleMapId].invalidateSize();
+            }
+
+            const visibleChartId = pageId === "dashboardView"
+                ? "seismicChart"
+                : "activityChart";
+
+            if (seismicCharts[visibleChartId]) {
+                seismicCharts[visibleChartId].resize();
+            }
 
         }, 150);
 
     }
 
-
     window.scrollTo({
-
         top: 0,
-
         behavior: "smooth"
-
     });
 
 }
 
 
-/* =====================================
-   SIDEBAR NAVIGATION
-===================================== */
+// =====================================
+// SIDEBAR NAVIGATION
+// =====================================
 
 function setupNavigation() {
 
@@ -198,43 +164,7 @@ function setupNavigation() {
 
                 event.preventDefault();
 
-                const pageId = link.dataset.page;
-
-                const scrollTarget = link.dataset.scroll;
-
-
-                showPage(pageId);
-
-
-                // Scroll to selected dashboard section
-                if (scrollTarget && pageId === "dashboardView") {
-
-                    setTimeout(() => {
-
-                        const target = document.getElementById(scrollTarget);
-
-                        if (target) {
-
-                            target.scrollIntoView({
-
-                                behavior: "smooth",
-
-                                block: "start"
-
-                            });
-
-                        }
-
-
-                        if (scrollTarget === "mapSection" && map) {
-
-                            map.invalidateSize();
-
-                        }
-
-                    }, 180);
-
-                }
+                showPage(link.dataset.page);
 
             });
 
@@ -243,108 +173,156 @@ function setupNavigation() {
 }
 
 
-/* =====================================
-   STATUS CLASSIFICATION
+// =====================================
+// HAMBURGER / SIDEBAR TOGGLE
+// =====================================
 
-   Demonstration threshold:
-   60% of building tolerance = Elevated.
+function setupMenuToggle() {
 
-   This threshold must be validated
-   against the project's engineering basis.
-===================================== */
+    const menuToggle = document.getElementById("menuToggle");
+
+    if (!menuToggle) return;
+
+    function updateMenuButton() {
+
+        const isCollapsed =
+            document.body.classList.contains("sidebar-collapsed");
+
+        menuToggle.setAttribute(
+            "aria-expanded",
+            String(!isCollapsed)
+        );
+
+        menuToggle.setAttribute(
+            "aria-label",
+            isCollapsed
+                ? "Expand navigation menu"
+                : "Collapse navigation menu"
+        );
+
+    }
+
+    menuToggle.addEventListener("click", function () {
+
+        document.body.classList.toggle("sidebar-collapsed");
+
+        updateMenuButton();
+
+    });
+
+    document.querySelectorAll(".sidebar nav a[data-page]")
+
+        .forEach(link => {
+
+            link.addEventListener("click", function () {
+
+                if (
+                    window.matchMedia("(max-width: 600px)").matches
+                ) {
+
+                    document.body.classList.add("sidebar-collapsed");
+
+                    updateMenuButton();
+
+                }
+
+            });
+
+        });
+
+    window.addEventListener("resize", function () {
+
+        if (window.innerWidth > 600) {
+            document.body.classList.remove("sidebar-collapsed");
+        }
+
+        updateMenuButton();
+
+    });
+
+    updateMenuButton();
+
+}
+
+
+// =====================================
+// STATUS CLASSIFICATION
+// =====================================
 
 function determineStatus(pga, tolerance) {
 
     if (pga >= tolerance) {
-
         return "Breached";
-
     }
-
 
     if (pga >= tolerance * 0.60) {
-
         return "Elevated";
-
     }
-
 
     return "Normal";
 
 }
 
 
-/* =====================================
-   LEAFLET MAP INITIALIZATION
-===================================== */
+// =====================================
+// LEAFLET MAP INITIALIZATION
+// =====================================
 
-function initializeMap() {
+function initializeMap(mapId = "map") {
 
-    const mapElement = document.getElementById("map");
-
+    const mapElement = document.getElementById(mapId);
 
     if (!mapElement || typeof L === "undefined") {
 
         console.error(
-            "Map initialization failed. Check Leaflet."
+            "Map initialization failed for:",
+            mapId,
+            "Check Leaflet."
         );
 
         return;
 
     }
 
+    if (maps[mapId]) {
+        return;
+    }
 
-    // BF Homes, Parañaque City
-    map = L.map("map").setView(
-
+    const mapInstance = L.map(mapId).setView(
         [14.44577, 121.02714],
-
         16
-
     );
 
-
-    // OpenStreetMap
     L.tileLayer(
-
         "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-
         {
-
             maxZoom: 19,
-
             attribution:
                 '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-
-            referrerPolicy:
-                "strict-origin-when-cross-origin"
-
+            referrerPolicy: "strict-origin-when-cross-origin"
         }
+    ).addTo(mapInstance);
 
-    ).addTo(map);
-
+    maps[mapId] = mapInstance;
+    mapMarkers[mapId] = {};
 
     updateMapMarkers();
 
 }
 
 
-/* =====================================
-   MAP MARKER COLORS
-===================================== */
+// =====================================
+// MAP MARKER COLORS
+// =====================================
 
 function getMarkerColor(status) {
 
     if (status === "Breached") {
-
         return "#DC3545";
-
     }
 
     if (status === "Elevated") {
-
         return "#E5A000";
-
     }
 
     return "#198754";
@@ -352,23 +330,22 @@ function getMarkerColor(status) {
 }
 
 
-/* =====================================
-   UPDATE GPS MAP MARKERS
-===================================== */
+// =====================================
+// UPDATE GPS MAP MARKERS
+// =====================================
 
 function updateMapMarkers() {
 
-    if (!map || typeof L === "undefined") {
-
+    if (
+        Object.keys(maps).length === 0 ||
+        typeof L === "undefined"
+    ) {
         return;
-
     }
-
 
     buildings.forEach(building => {
 
         const markerColor = getMarkerColor(building.status);
-
 
         const markerIcon = L.divIcon({
 
@@ -386,59 +363,424 @@ function updateMapMarkers() {
             `,
 
             iconSize: [18, 18],
-
             iconAnchor: [9, 9]
 
         });
 
-
         const popupContent = `
-
             <strong>${escapeHTML(building.name)}</strong><br>
-
             Location: ${escapeHTML(building.location)}<br>
-
             PGA: ${Number(building.pga).toFixed(3)} m/s²<br>
-
             Tolerance: ${Number(building.tolerance).toFixed(2)} m/s²<br>
-
             Status: ${escapeHTML(building.status)}
-
         `;
 
+        Object.entries(maps).forEach(([mapId, mapInstance]) => {
 
-        if (mapMarkers[building.id]) {
+            const markersForMap = mapMarkers[mapId];
 
-            mapMarkers[building.id]
+            if (markersForMap[building.id]) {
 
-                .setLatLng([
-                    building.latitude,
-                    building.longitude
-                ])
+                markersForMap[building.id]
+                    .setLatLng([
+                        building.latitude,
+                        building.longitude
+                    ])
+                    .setIcon(markerIcon)
+                    .setPopupContent(popupContent);
 
-                .setIcon(markerIcon)
+            } else {
 
-                .setPopupContent(popupContent);
+                markersForMap[building.id] = L.marker(
+                    [
+                        building.latitude,
+                        building.longitude
+                    ],
+                    {
+                        icon: markerIcon
+                    }
+                )
+                .addTo(mapInstance)
+                .bindPopup(popupContent);
+
+            }
+
+        });
+
+    });
+
+}
+
+
+// =====================================
+// BUILDING MONITORING FILTERS
+// =====================================
+
+const buildingFilters = {
+    building: "all",
+    search: ""
+};
+
+
+function getFilteredBuildings() {
+
+    const search = buildingFilters.search.trim().toLowerCase();
+
+    return buildings.filter(building => {
+
+        const buildingMatch =
+            buildingFilters.building === "all" ||
+            String(building.id) === buildingFilters.building;
+
+        const searchMatch =
+            search === "" ||
+            building.name.toLowerCase().includes(search) ||
+            building.location.toLowerCase().includes(search);
+
+        return buildingMatch && searchMatch;
+
+    });
+
+}
+
+
+function formatCapture(timestamp) {
+
+    if (!timestamp) {
+        return "Waiting...";
+    }
+
+    const date = new Date(timestamp);
+
+    return date.toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+    }) + " · " + date.toLocaleTimeString();
+
+}
+
+
+function updateLastCapture() {
+
+    const element = document.getElementById("bmLastCapture");
+
+    if (!element) return;
+
+    const latest = Math.max(
+        0,
+        ...buildings.map(b => b.lastCapture || 0)
+    );
+
+    element.textContent = formatCapture(latest);
+
+}
+
+
+// =====================================
+// UPDATE BUILDING TABLES
+// =====================================
+
+function updateBuildingTable() {
+
+    const dashboardTable = document.getElementById("buildingTable");
+
+    if (dashboardTable) {
+
+        dashboardTable.innerHTML = buildings.map(building => `
+            <tr>
+                <td>${escapeHTML(building.name)}</td>
+                <td>${escapeHTML(building.location)}</td>
+                <td>${Number(building.pga).toFixed(3)} m/s²</td>
+                <td>${Number(building.tolerance).toFixed(2)} m/s²</td>
+                <td>${escapeHTML(building.magnitude)}</td>
+                <td>
+                    <span class="status ${building.status}">
+                        ${building.status === "Breached" ? "Threshold Breached" : building.status}
+                    </span>
+                </td>
+            </tr>
+        `).join("");
+
+    }
+
+    const pageTable = document.getElementById("buildingTablePage");
+
+    if (!pageTable) return;
+
+    const list = getFilteredBuildings();
+
+    if (list.length === 0) {
+
+        pageTable.innerHTML = `
+            <tr>
+                <td colspan="7" class="empty-state">
+                    No buildings match the selected filters.
+                </td>
+            </tr>
+        `;
+
+    } else {
+
+        pageTable.innerHTML = list.map(building => {
+
+            const percent = Math.min(
+                (building.pga / building.tolerance) * 100,
+                100
+            );
+
+            const displayedStatus = building.status === "Breached"
+                ? "Threshold Breached"
+                : building.status;
+
+            return `
+                <tr>
+                    <td><strong>${escapeHTML(building.name)}</strong></td>
+                    <td>${escapeHTML(building.location)}</td>
+                    <td class="pga-cell">
+                        ${Number(building.pga).toFixed(3)} m/s²
+                        <div class="pga-bar">
+                            <div class="pga-fill fill-${building.status}"
+                                 style="width:${percent.toFixed(0)}%"></div>
+                        </div>
+                    </td>
+                    <td>${Number(building.tolerance).toFixed(2)} m/s²</td>
+                    <td>${escapeHTML(building.magnitude)}</td>
+                    <td>
+                        <span class="status ${building.status}">
+                            ${displayedStatus}
+                        </span>
+                    </td>
+                    <td class="capture-cell">${formatCapture(building.lastCapture)}</td>
+                </tr>
+            `;
+
+        }).join("");
+
+    }
+
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    };
+
+    setText("bmShown", list.length);
+
+    setText(
+        "bmNormal",
+        list.filter(b => b.status === "Normal").length
+    );
+
+    setText(
+        "bmElevated",
+        list.filter(b => b.status === "Elevated").length
+    );
+
+    setText(
+        "bmBreached",
+        list.filter(b => b.status === "Breached").length
+    );
+
+    setText(
+        "bmResultCount",
+        `Showing ${list.length} of ${buildings.length} buildings.`
+    );
+
+    updateLastCapture();
+
+}
+
+
+// =====================================
+// BUILDING SEARCH + DROPDOWN
+// =====================================
+
+function setupBuildingFilters() {
+
+    const combo = document.getElementById("bmCombo");
+    const input = document.getElementById("bmSearch");
+    const toggle = document.getElementById("bmToggle");
+    const list = document.getElementById("bmList");
+
+    if (!combo || !input || !toggle || !list) return;
+
+    let activeIndex = -1;
+    let visibleItems = [];
+
+    function getItems() {
+
+        const query = buildingFilters.search.trim().toLowerCase();
+
+        const matches = buildings.filter(building =>
+            query === "" ||
+            building.name.toLowerCase().includes(query) ||
+            building.location.toLowerCase().includes(query)
+        );
+
+        const items = matches.map(building => ({
+            id: String(building.id),
+            name: building.name
+        }));
+
+        return query === ""
+            ? [{ id: "all", name: "All buildings" }, ...items]
+            : items;
+
+    }
+
+    function renderList() {
+
+        visibleItems = getItems();
+
+        if (visibleItems.length === 0) {
+
+            list.innerHTML =
+                '<li class="combo-empty">No matching buildings</li>';
+
+            return;
+
+        }
+
+        list.innerHTML = visibleItems.map((item, index) => {
+
+            const selected = item.id === buildingFilters.building;
+
+            return `
+                <li role="option"
+                    data-id="${item.id}"
+                    aria-selected="${selected}"
+                    class="${selected ? "selected" : ""} ${index === activeIndex ? "active" : ""}">
+                    ${escapeHTML(item.name)}
+                </li>
+            `;
+
+        }).join("");
+
+    }
+
+    function openList() {
+
+        combo.classList.add("open");
+        list.hidden = false;
+
+        input.setAttribute("aria-expanded", "true");
+
+        renderList();
+
+    }
+
+    function closeList() {
+
+        combo.classList.remove("open");
+        list.hidden = true;
+
+        input.setAttribute("aria-expanded", "false");
+
+        activeIndex = -1;
+
+    }
+
+    function choose(id) {
+
+        buildingFilters.building = id;
+        buildingFilters.search = "";
+
+        const selected = buildings.find(
+            building => String(building.id) === id
+        );
+
+        input.value = selected ? selected.name : "";
+
+        closeList();
+
+        updateBuildingTable();
+
+    }
+
+    input.addEventListener("input", () => {
+
+        buildingFilters.building = "all";
+        buildingFilters.search = input.value;
+
+        activeIndex = -1;
+
+        openList();
+
+        updateBuildingTable();
+
+    });
+
+    input.addEventListener("click", () => {
+
+        if (!combo.classList.contains("open")) {
+            openList();
+        }
+
+    });
+
+    toggle.addEventListener("click", () => {
+
+        if (combo.classList.contains("open")) {
+
+            closeList();
 
         } else {
 
-            mapMarkers[building.id] = L.marker(
+            openList();
+            input.focus();
 
-                [
-                    building.latitude,
-                    building.longitude
-                ],
+        }
 
-                {
-                    icon: markerIcon
-                }
+    });
 
-            )
+    list.addEventListener("mousedown", event => event.preventDefault());
 
-            .addTo(map)
+    list.addEventListener("click", event => {
 
-            .bindPopup(popupContent);
+        const option = event.target.closest("li[data-id]");
 
+        if (option) {
+            choose(option.dataset.id);
+        }
+
+    });
+
+    input.addEventListener("keydown", event => {
+
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+
+            event.preventDefault();
+
+            if (!combo.classList.contains("open")) {
+                openList();
+            }
+
+            const step = event.key === "ArrowDown" ? 1 : -1;
+
+            activeIndex =
+                (activeIndex + step + visibleItems.length) %
+                Math.max(visibleItems.length, 1);
+
+            renderList();
+
+        } else if (event.key === "Enter" && activeIndex >= 0) {
+
+            event.preventDefault();
+
+            choose(visibleItems[activeIndex].id);
+
+        } else if (event.key === "Escape") {
+
+            closeList();
+
+        }
+
+    });
+
+    document.addEventListener("click", event => {
+
+        if (!combo.contains(event.target)) {
+            closeList();
         }
 
     });
@@ -446,263 +788,87 @@ function updateMapMarkers() {
 }
 
 
-/* =====================================
-   BUILDING MONITORING TABLE
-===================================== */
-
-function updateBuildingTable() {
-
-    const table = document.getElementById("buildingTable");
-
-    if (!table) {
-
-        return;
-
-    }
-
-
-    table.innerHTML = "";
-
-
-    buildings.forEach(building => {
-
-        const row = document.createElement("tr");
-
-
-        const displayedStatus =
-
-            building.status === "Breached"
-
-                ? "Threshold Breached"
-
-                : building.status;
-
-
-        row.innerHTML = `
-
-            <td>
-                ${escapeHTML(building.name)}
-            </td>
-
-            <td>
-                ${escapeHTML(building.location)}
-            </td>
-
-            <td>
-                ${Number(building.pga).toFixed(3)} m/s²
-            </td>
-
-            <td>
-                ${Number(building.tolerance).toFixed(2)} m/s²
-            </td>
-
-            <td>
-                ${escapeHTML(building.magnitude)}
-            </td>
-
-            <td>
-                <span class="status ${building.status}">
-                    ${displayedStatus}
-                </span>
-            </td>
-
-        `;
-
-
-        table.appendChild(row);
-
-    });
-
-}
-
-
-/* =====================================
-   SUMMARY CARDS
-===================================== */
+// =====================================
+// SUMMARY CARDS
+// =====================================
 
 function updateOverview() {
 
-    const totalEvents =
-        document.getElementById("totalEvents");
+    const totalEvents = document.getElementById("totalEvents");
+    const activeAlerts = document.getElementById("activeAlerts");
+    const affectedBuildings = document.getElementById("affectedBuildings");
+    const monitoredBuildings = document.getElementById("monitoredBuildings");
 
-    const activeAlerts =
-        document.getElementById("activeAlerts");
-
-    const affectedBuildings =
-        document.getElementById("affectedBuildings");
-
-    const monitoredBuildings =
-        document.getElementById("monitoredBuildings");
-
-
-    // Total recorded readings
     if (totalEvents) {
-
         totalEvents.textContent = historyRecords.length;
-
     }
 
-
-    // Elevated and breached buildings
     const alertCount = buildings.filter(
-
         building =>
-
             building.status === "Elevated" ||
-
             building.status === "Breached"
-
     ).length;
 
-
-    // Affected buildings
     const affectedCount = buildings.filter(
-
         building => building.status !== "Normal"
-
     ).length;
-
 
     if (activeAlerts) {
-
         activeAlerts.textContent = alertCount;
-
     }
-
 
     if (affectedBuildings) {
-
         affectedBuildings.textContent = affectedCount;
-
     }
-
 
     if (monitoredBuildings) {
-
         monitoredBuildings.textContent = buildings.length;
-
     }
-
 
     updateSystemAlert();
 
 }
 
 
-/* =====================================
-   CURRENT SYSTEM ALERT
-===================================== */
+// =====================================
+// CURRENT SYSTEM ALERT
+// =====================================
 
 function updateSystemAlert() {
 
-    const alertBox =
-        document.getElementById("systemAlert");
+    const alertBox = document.getElementById("systemAlert");
 
-
-    if (!alertBox) {
-
-        return;
-
-    }
-
-
-    if (latestRelayTelemetry) {
-
-        const telemetry = latestRelayTelemetry;
-        const badgeHTML = telemetry.alarm_badge
-            ? ` <span class="alert-badge-inline">${escapeHTML(telemetry.alarm_badge)}</span>`
-            : "";
-
-        if (!telemetry.has_data || telemetry.id_ok !== 1) {
-
-            alertBox.className = "alert danger-alert";
-            alertBox.innerHTML =
-                "OFFLINE: Relay telemetry unavailable or ADXL355 ID check failed.";
-            return;
-
-        }
-
-        if (telemetry.state === "CRIT") {
-
-            alertBox.className = "alert danger-alert";
-            alertBox.innerHTML =
-                `CRITICAL ALARM (state=CRIT, delta_g=${Number(telemetry.delta_g).toFixed(4)} g` +
-                (telemetry.stale ? `, STALE ${Number(telemetry.age_s).toFixed(1)}s` : "") +
-                `).${badgeHTML}`;
-            return;
-
-        }
-
-        if (telemetry.state === "WARN") {
-
-            alertBox.className = "alert warning-alert";
-            alertBox.innerHTML =
-                `WARNING ALARM (state=WARN, delta_g=${Number(telemetry.delta_g).toFixed(4)} g` +
-                (telemetry.stale ? `, STALE ${Number(telemetry.age_s).toFixed(1)}s` : "") +
-                `).${badgeHTML}`;
-            return;
-
-        }
-
-        if (telemetry.stale) {
-
-            alertBox.className = "alert warning-alert";
-            alertBox.innerHTML =
-                `STALE TELEMETRY: Last sample age ${Number(telemetry.age_s).toFixed(1)}s exceeds 2.0s threshold.`;
-            return;
-
-        }
-
-        alertBox.className = "alert normal-alert";
-        alertBox.textContent =
-            `NORMAL: Relay monitor online (state=${telemetry.state}, gate=${telemetry.gate_status}).`;
-        return;
-
-    }
-
+    if (!alertBox) return;
 
     const breached = buildings.filter(
-
         building => building.status === "Breached"
-
     );
-
 
     const elevated = buildings.filter(
-
         building => building.status === "Elevated"
-
     );
-
 
     if (breached.length > 0) {
 
         alertBox.className = "alert danger-alert";
 
         alertBox.textContent =
-
             "THRESHOLD BREACHED: " +
-
             breached.map(building => building.name).join(", ");
-
 
     } else if (elevated.length > 0) {
 
         alertBox.className = "alert warning-alert";
 
         alertBox.textContent =
-
             "WARNING: Elevated seismic activity detected in " +
-
             elevated.map(building => building.name).join(", ") + ".";
-
 
     } else {
 
         alertBox.className = "alert normal-alert";
 
         alertBox.textContent =
-
             "NORMAL: No threshold breach detected.";
 
     }
@@ -710,124 +876,77 @@ function updateSystemAlert() {
 }
 
 
-/* =====================================
-   REAL-TIME SENSOR READINGS
-
-   Demonstration values only.
-===================================== */
+// =====================================
+// REAL-TIME SENSOR READINGS
+// Demonstration values only.
+// =====================================
 
 function updateSensorReadings(pga) {
 
-    // Sample axis values
     const x = (
-
         Math.random() * 0.10 - 0.05
-
     ).toFixed(3);
-
 
     const y = (
-
         Math.random() * 0.10 - 0.05
-
     ).toFixed(3);
-
 
     const z = (
-
         9.81 + (Math.random() * 0.10 - 0.05)
-
     ).toFixed(3);
 
+    const displayedReadings = {
 
-    // Dashboard sensor elements
-    const pgaElement =
-        document.getElementById("pgaValue");
+        pgaValue: Number(pga).toFixed(3),
+        pgaValuePage: Number(pga).toFixed(3),
 
-    const xElement =
-        document.getElementById("xValue");
+        xValue: x,
+        xValuePage: x,
 
-    const yElement =
-        document.getElementById("yValue");
+        yValue: y,
+        yValuePage: y,
 
-    const zElement =
-        document.getElementById("zValue");
+        zValue: z,
+        zValuePage: z
 
+    };
 
-    if (pgaElement) {
+    Object.entries(displayedReadings).forEach(([elementId, value]) => {
 
-        pgaElement.textContent =
-            Number(pga).toFixed(3);
+        const element = document.getElementById(elementId);
 
-    }
+        if (element) {
+            element.textContent = value;
+        }
 
+    });
 
-    if (xElement) {
-
-        xElement.textContent = x;
-
-    }
-
-
-    if (yElement) {
-
-        yElement.textContent = y;
-
-    }
-
-
-    if (zElement) {
-
-        zElement.textContent = z;
-
-    }
-
-
-    // Demonstration connectivity values
-    const onlineElement =
-        document.getElementById("onlineSensors");
-
-    const offlineElement =
-        document.getElementById("offlineSensors");
-
-    const transmissionElement =
-        document.getElementById("lastTransmission");
-
+    const onlineElement = document.getElementById("onlineSensors");
+    const offlineElement = document.getElementById("offlineSensors");
+    const transmissionElement = document.getElementById("lastTransmission");
 
     if (onlineElement) {
-
         onlineElement.textContent = buildings.length;
-
     }
-
 
     if (offlineElement) {
-
         offlineElement.textContent = 0;
-
     }
 
-
     if (transmissionElement) {
-
-        transmissionElement.textContent =
-
-            new Date().toLocaleTimeString();
-
+        transmissionElement.textContent = new Date().toLocaleTimeString();
     }
 
 }
 
 
-/* =====================================
-   CHART.JS INITIALIZATION
-===================================== */
+// =====================================
+// CHART.JS INITIALIZATION
+// =====================================
 
-function initializeChart() {
+function initializeChart(canvasId = "seismicChart") {
 
-    const canvas =
-        document.getElementById("seismicChart");
-
+    const canvas = document.getElementById(canvasId);
 
     if (!canvas || typeof Chart === "undefined") {
 
@@ -839,11 +958,11 @@ function initializeChart() {
 
     }
 
+    if (seismicCharts[canvasId]) return;
 
     const context = canvas.getContext("2d");
 
-
-    seismicChart = new Chart(context, {
+    seismicCharts[canvasId] = new Chart(context, {
 
         type: "line",
 
@@ -855,23 +974,25 @@ function initializeChart() {
 
                 {
 
-                    label: "Peak Ground Acceleration (m/s²)",
+                    label: "PGA (m/s²)",
 
                     data: [],
 
                     borderColor: "#800000",
 
-                    backgroundColor: "rgba(128,0,0,0.13)",
+                    backgroundColor: "rgba(128, 0, 0, 0.12)",
 
                     borderWidth: 2,
 
-                    pointRadius: 3,
+                    pointRadius: 0,
+
+                    pointHoverRadius: 3,
 
                     pointBackgroundColor: "#800000",
 
                     fill: true,
 
-                    tension: 0.3
+                    tension: 0.22
 
                 }
 
@@ -879,22 +1000,21 @@ function initializeChart() {
 
         },
 
-
         options: {
 
             responsive: true,
 
             maintainAspectRatio: false,
 
+            animation: false,
 
             interaction: {
 
                 intersect: false,
 
-                mode: "index"
+                mode: "nearest"
 
             },
-
 
             plugins: {
 
@@ -907,9 +1027,7 @@ function initializeChart() {
                         boxWidth: 12,
 
                         font: {
-
                             size: 10
-
                         }
 
                     }
@@ -918,12 +1036,13 @@ function initializeChart() {
 
             },
 
-
             scales: {
 
                 y: {
 
                     beginAtZero: true,
+
+                    suggestedMax: 0.5,
 
                     title: {
 
@@ -934,17 +1053,12 @@ function initializeChart() {
                     },
 
                     ticks: {
-
                         font: {
-
                             size: 10
-
                         }
-
                     }
 
                 },
-
 
                 x: {
 
@@ -958,10 +1072,14 @@ function initializeChart() {
 
                     ticks: {
 
+                        autoSkip: true,
+
+                        maxTicksLimit: 6,
+
+                        maxRotation: 0,
+
                         font: {
-
                             size: 10
-
                         }
 
                     }
@@ -977,52 +1095,76 @@ function initializeChart() {
 }
 
 
-/* =====================================
-   UPDATE ACTIVITY GRAPH
-===================================== */
+// =====================================
+// CONTINUOUS PGA WAVEFORM
+// =====================================
 
 function updateChart(pga) {
 
-    if (!seismicChart) {
+    const numericPGA = Number(pga);
 
-        return;
+    if (Number.isFinite(numericPGA)) {
 
-    }
-
-
-    const currentTime =
-
-        new Date().toLocaleTimeString();
-
-
-    seismicChart.data.labels.push(currentTime);
-
-
-    seismicChart.data.datasets[0].data.push(
-
-        Number(pga.toFixed(3))
-
-    );
-
-
-    // Keep the latest 15 readings
-    if (seismicChart.data.labels.length > 15) {
-
-        seismicChart.data.labels.shift();
-
-        seismicChart.data.datasets[0].data.shift();
+        latestPGAReading = Math.max(0, numericPGA);
 
     }
-
-
-    seismicChart.update();
 
 }
 
 
-/* =====================================
-   CREATE HISTORY RECORD
-===================================== */
+function startPGAWaveform() {
+
+    if (waveformTimer) {
+        clearInterval(waveformTimer);
+    }
+
+    waveformTimer = setInterval(() => {
+
+        waveformPhase += 0.20;
+
+        const peak = Math.max(0, latestPGAReading);
+
+        const waveEnvelope =
+            0.12 + (0.88 * Math.abs(Math.sin(waveformPhase)));
+
+        const smallVariation =
+            0.96 + (Math.random() * 0.04);
+
+        const pgaSample = Number(
+            (peak * waveEnvelope * smallVariation).toFixed(3)
+        );
+
+        const timestamp = new Date().toLocaleTimeString();
+
+        Object.values(seismicCharts).forEach(chart => {
+
+            chart.data.labels.push(timestamp);
+
+            chart.data.datasets[0].data.push(pgaSample);
+
+            while (chart.data.labels.length > PGA_WAVEFORM_POINTS) {
+
+                chart.data.labels.shift();
+
+                chart.data.datasets[0].data.shift();
+
+            }
+
+            chart.options.scales.y.suggestedMax =
+                Math.max(0.1, peak * 1.15);
+
+            chart.update("none");
+
+        });
+
+    }, PGA_WAVEFORM_INTERVAL_MS);
+
+}
+
+
+// =====================================
+// CREATE HISTORY RECORD
+// =====================================
 
 function addHistory(building) {
 
@@ -1040,11 +1182,8 @@ function addHistory(building) {
 
     };
 
-
     historyRecords.unshift(record);
 
-
-    // Limit demonstration history to 500 records
     if (historyRecords.length > 500) {
 
         historyRecords = historyRecords.slice(0, 500);
@@ -1054,9 +1193,9 @@ function addHistory(building) {
 }
 
 
-/* =====================================
-   DATE AND TIME FORMATTING
-===================================== */
+// =====================================
+// DATE AND TIME FORMATTING
+// =====================================
 
 function getRecordDate(record) {
 
@@ -1068,7 +1207,6 @@ function getRecordDate(record) {
         return new Date(record.timestamp).toLocaleDateString();
 
     }
-
 
     return record.dateText || "N/A";
 
@@ -1086,7 +1224,6 @@ function getRecordTime(record) {
 
     }
 
-
     return record.timeText || "N/A";
 
 }
@@ -1098,11 +1235,8 @@ function getRecordDateKey(record) {
         typeof record.timestamp !== "number" ||
         !Number.isFinite(record.timestamp)
     ) {
-
         return "";
-
     }
-
 
     const date = new Date(record.timestamp);
 
@@ -1116,7 +1250,6 @@ function getRecordDateKey(record) {
         date.getDate()
     ).padStart(2, "0");
 
-
     return `${year}-${month}-${day}`;
 
 }
@@ -1128,11 +1261,8 @@ function getRecordTimeKey(record) {
         typeof record.timestamp !== "number" ||
         !Number.isFinite(record.timestamp)
     ) {
-
         return "";
-
     }
-
 
     const date = new Date(record.timestamp);
 
@@ -1144,42 +1274,31 @@ function getRecordTimeKey(record) {
         date.getMinutes()
     ).padStart(2, "0");
 
-
     return `${hours}:${minutes}`;
 
 }
 
 
-/* =====================================
-   SEISMIC HISTORY TABLE
-===================================== */
+// =====================================
+// SEISMIC HISTORY TABLE
+// =====================================
 
 function updateHistoryTable(records = historyRecords) {
 
-    const table =
-        document.getElementById("historyTable");
+    const table = document.getElementById("historyTable");
 
-
-    if (!table) {
-
-        return;
-
-    }
-
+    if (!table) return;
 
     table.innerHTML = "";
-
 
     if (records.length === 0) {
 
         const row = document.createElement("tr");
 
         row.innerHTML = `
-
             <td colspan="6" class="empty-state">
                 No matching records found.
             </td>
-
         `;
 
         table.appendChild(row);
@@ -1188,33 +1307,21 @@ function updateHistoryTable(records = historyRecords) {
 
     }
 
-
     records.forEach(record => {
 
         const row = document.createElement("tr");
 
-
         row.innerHTML = `
 
-            <td>
-                ${escapeHTML(getRecordDate(record))}
-            </td>
+            <td>${escapeHTML(getRecordDate(record))}</td>
 
-            <td>
-                ${escapeHTML(getRecordTime(record))}
-            </td>
+            <td>${escapeHTML(getRecordTime(record))}</td>
 
-            <td>
-                ${escapeHTML(record.building)}
-            </td>
+            <td>${escapeHTML(record.building)}</td>
 
-            <td>
-                ${escapeHTML(record.street || record.location || "")}
-            </td>
+            <td>${escapeHTML(record.street || record.location || "")}</td>
 
-            <td>
-                ${escapeHTML(record.pga)} m/s²
-            </td>
+            <td>${escapeHTML(record.pga)} m/s²</td>
 
             <td>
                 <span class="status ${record.status}">
@@ -1224,7 +1331,6 @@ function updateHistoryTable(records = historyRecords) {
 
         `;
 
-
         table.appendChild(row);
 
     });
@@ -1232,49 +1338,24 @@ function updateHistoryTable(records = historyRecords) {
 }
 
 
-/* =====================================
-   HISTORY FILTER FUNCTION
-
-   Filter options:
-   1. All Fields
-   2. Date
-   3. Building Name
-   4. Street / Location
-   5. Time
-
-   Filtering happens automatically
-   whenever the user types or changes
-   the selected filter.
-===================================== */
+// =====================================
+// HISTORY FILTER FUNCTION
+// =====================================
 
 function filterHistoryRecords() {
 
-    const searchInput =
-        document.getElementById("searchHistory");
+    const searchInput = document.getElementById("searchHistory");
 
-    const filterSelect =
-        document.getElementById("historyFilter");
+    const filterSelect = document.getElementById("historyFilter");
 
-    const resultCount =
-        document.getElementById("filterResultCount");
+    const resultCount = document.getElementById("filterResultCount");
 
+    if (!searchInput || !filterSelect) return;
 
-    if (!searchInput || !filterSelect) {
-
-        return;
-
-    }
-
-
-    const searchValue =
-
-        searchInput.value.trim().toLowerCase();
-
+    const searchValue = searchInput.value.trim().toLowerCase();
 
     const selectedFilter = filterSelect.value;
 
-
-    // Update search placeholder
     const placeholders = {
 
         all: "Search all records...",
@@ -1289,128 +1370,71 @@ function filterHistoryRecords() {
 
     };
 
-
     searchInput.placeholder =
-
         placeholders[selectedFilter] || "Search records...";
 
-
-    // Find matching records
     const filteredRecords = historyRecords.filter(record => {
 
+        const recordDate = getRecordDate(record).toLowerCase();
 
-        // Displayed date and time
-        const recordDate =
+        const recordTime = getRecordTime(record).toLowerCase();
 
-            getRecordDate(record).toLowerCase();
+        const dateKey = getRecordDateKey(record).toLowerCase();
 
-
-        const recordTime =
-
-            getRecordTime(record).toLowerCase();
-
-
-        // Searchable date formats
-        const dateKey =
-
-            getRecordDateKey(record).toLowerCase();
-
-
-        const timeKey =
-
-            getRecordTimeKey(record).toLowerCase();
-
+        const timeKey = getRecordTimeKey(record).toLowerCase();
 
         const buildingName =
-
             (record.building || "").toLowerCase();
 
-
         const streetLocation =
-
             (record.street || record.location || "").toLowerCase();
 
-
         const pgaValue =
-
             String(record.pga || "").toLowerCase();
 
-
         const statusValue =
-
             String(record.status || "").toLowerCase();
 
-
-        // No search value: show every record
         if (searchValue === "") {
-
             return true;
-
         }
-
 
         switch (selectedFilter) {
 
-
-            // Search all fields
             case "all":
 
                 return (
-
                     recordDate.includes(searchValue) ||
-
                     recordTime.includes(searchValue) ||
-
                     dateKey.includes(searchValue) ||
-
                     timeKey.includes(searchValue) ||
-
                     buildingName.includes(searchValue) ||
-
                     streetLocation.includes(searchValue) ||
-
                     pgaValue.includes(searchValue) ||
-
                     statusValue.includes(searchValue)
-
                 );
 
-
-            // Search by date
             case "date":
 
                 return (
-
                     recordDate.includes(searchValue) ||
-
                     dateKey.includes(searchValue)
-
                 );
 
-
-            // Search by building name
             case "building":
 
                 return buildingName.includes(searchValue);
 
-
-            // Search by street or location
             case "street":
 
                 return streetLocation.includes(searchValue);
 
-
-            // Search by time
             case "time":
 
                 return (
-
                     recordTime.includes(searchValue) ||
-
                     timeKey.includes(searchValue)
-
                 );
-
 
             default:
 
@@ -1420,16 +1444,14 @@ function filterHistoryRecords() {
 
     });
 
+    // Save matching records for export
+    visibleHistoryRecords = filteredRecords;
 
-    // Display matching records
     updateHistoryTable(filteredRecords);
 
-
-    // Display result count
     if (resultCount) {
 
         resultCount.textContent =
-
             `Showing ${filteredRecords.length} of ${historyRecords.length} records.`;
 
     }
@@ -1437,35 +1459,24 @@ function filterHistoryRecords() {
 }
 
 
-/* =====================================
-   HISTORY SEARCH AND FILTER EVENTS
-===================================== */
+// =====================================
+// HISTORY SEARCH AND FILTER EVENTS
+// =====================================
 
 function setupHistoryFilters() {
 
-    const searchInput =
-        document.getElementById("searchHistory");
+    const searchInput = document.getElementById("searchHistory");
 
-    const filterSelect =
-        document.getElementById("historyFilter");
+    const filterSelect = document.getElementById("historyFilter");
 
+    if (!searchInput || !filterSelect) return;
 
-    if (!searchInput || !filterSelect) {
-
-        return;
-
-    }
-
-
-    // Search while typing
     searchInput.addEventListener("input", function () {
 
         filterHistoryRecords();
 
     });
 
-
-    // Filter when dropdown selection changes
     filterSelect.addEventListener("change", function () {
 
         filterHistoryRecords();
@@ -1474,34 +1485,258 @@ function setupHistoryFilters() {
 
     });
 
-
-    // Initial display
     filterHistoryRecords();
 
 }
 
 
-/* =====================================
-   CSV EXPORT
-===================================== */
+// =====================================
+// HISTORY EXPORT: PDF AND EXCEL
+// =====================================
 
-function csvEscape(value) {
+function getHistoryExportRows() {
 
-    return `"${String(value ?? "").replace(/"/g, '""')}"`;
+    return visibleHistoryRecords.map(record => [
+
+        getRecordDate(record),
+
+        getRecordTime(record),
+
+        record.building || "",
+
+        record.street || record.location || "",
+
+        Number(record.pga ?? 0),
+
+        record.status || ""
+
+    ]);
 
 }
 
 
-function exportCSV() {
+// =====================================
+// CLOSE EXPORT MENU
+// =====================================
 
-    if (historyRecords.length === 0) {
+function closeExportMenu() {
 
-        alert("No records available to export.");
+    const menu = document.getElementById("exportOptions");
+
+    const toggle = document.getElementById("exportToggle");
+
+    if (menu) {
+        menu.hidden = true;
+    }
+
+    if (toggle) {
+        toggle.setAttribute("aria-expanded", "false");
+    }
+
+}
+
+
+// =====================================
+// SETUP EXPORT DROPDOWN
+// =====================================
+
+function setupExportMenu() {
+
+    const dropdown = document.getElementById("exportDropdown");
+
+    const toggle = document.getElementById("exportToggle");
+
+    const menu = document.getElementById("exportOptions");
+
+    if (!dropdown || !toggle || !menu) return;
+
+    toggle.addEventListener("click", event => {
+
+        event.stopPropagation();
+
+        const shouldOpen = menu.hidden;
+
+        menu.hidden = !shouldOpen;
+
+        toggle.setAttribute(
+            "aria-expanded",
+            String(shouldOpen)
+        );
+
+    });
+
+    document.addEventListener("click", event => {
+
+        if (!dropdown.contains(event.target)) {
+            closeExportMenu();
+        }
+
+    });
+
+    document.addEventListener("keydown", event => {
+
+        if (event.key === "Escape") {
+            closeExportMenu();
+        }
+
+    });
+
+}
+
+
+// =====================================
+// EXPORT PDF
+// =====================================
+
+function exportHistoryPDF() {
+
+    closeExportMenu();
+
+    const rows = getHistoryExportRows();
+
+    if (rows.length === 0) {
+
+        alert("There are no matching seismic history records to export.");
 
         return;
 
     }
 
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+
+        alert(
+            "The PDF export library could not be loaded. Check your internet connection and reload the page."
+        );
+
+        return;
+
+    }
+
+    const { jsPDF } = window.jspdf;
+
+    const report = new jsPDF({
+        orientation: "landscape"
+    });
+
+    report.setFontSize(16);
+
+    report.text(
+        "SEVA - Seismic Activity History",
+        14,
+        16
+    );
+
+    report.setFontSize(9);
+
+    report.text(
+        `Generated: ${new Date().toLocaleString()}`,
+        14,
+        23
+    );
+
+    report.text(
+        `Records: ${rows.length}`,
+        14,
+        28
+    );
+
+    if (typeof report.autoTable !== "function") {
+
+        alert(
+            "The PDF table plugin could not be loaded. Check your internet connection and reload the page."
+        );
+
+        return;
+
+    }
+
+    report.autoTable({
+
+        startY: 34,
+
+        head: [[
+            "Date",
+            "Time",
+            "Building",
+            "Street / Location",
+            "PGA (m/s²)",
+            "Status"
+        ]],
+
+        body: rows,
+
+        theme: "grid",
+
+        styles: {
+
+            font: "helvetica",
+
+            fontSize: 8,
+
+            cellPadding: 3,
+
+            overflow: "linebreak"
+
+        },
+
+        headStyles: {
+
+            fillColor: [128, 0, 0],
+
+            textColor: [255, 255, 255],
+
+            fontStyle: "bold"
+
+        },
+
+        alternateRowStyles: {
+
+            fillColor: [248, 244, 244]
+
+        },
+
+        margin: {
+
+            left: 14,
+
+            right: 14
+
+        }
+
+    });
+
+    report.save("SEVA_Seismic_History.pdf");
+
+}
+
+
+// =====================================
+// EXPORT EXCEL
+// =====================================
+
+function exportHistoryExcel() {
+
+    closeExportMenu();
+
+    const rows = getHistoryExportRows();
+
+    if (rows.length === 0) {
+
+        alert("There are no matching seismic history records to export.");
+
+        return;
+
+    }
+
+    if (typeof XLSX === "undefined") {
+
+        alert(
+            "The Excel export library could not be loaded. Check your internet connection and reload the page."
+        );
+
+        return;
+
+    }
 
     const headers = [
 
@@ -1513,442 +1748,72 @@ function exportCSV() {
 
         "Street / Location",
 
-        "PGA",
+        "PGA (m/s²)",
 
         "Status"
 
     ];
 
-
-    const rows = historyRecords.map(record => [
-
-        getRecordDate(record),
-
-        getRecordTime(record),
-
-        record.building,
-
-        record.street || record.location || "",
-
-        record.pga,
-
-        record.status
-
-    ]);
-
-
-    const csvContent = [
+    const worksheet = XLSX.utils.aoa_to_sheet([
 
         headers,
 
         ...rows
 
-    ]
+    ]);
 
-    .map(row =>
+    worksheet["!cols"] = [
 
-        row.map(value => csvEscape(value)).join(",")
+        { wch: 14 },
 
-    )
+        { wch: 14 },
 
-    .join("\r\n");
+        { wch: 22 },
 
+        { wch: 28 },
 
-    const blob = new Blob(
+        { wch: 15 },
 
-        ["\uFEFF" + csvContent],
-
-        {
-
-            type: "text/csv;charset=utf-8;"
-
-        }
-
-    );
-
-
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-
-
-    link.href = url;
-
-    link.download = "SEVA_Seismic_History.csv";
-
-
-    document.body.appendChild(link);
-
-    link.click();
-
-    link.remove();
-
-
-    URL.revokeObjectURL(url);
-
-}
-
-
-/* =====================================
-   CSV IMPORT PARSER
-===================================== */
-
-function parseCSVLine(line) {
-
-    const values = [];
-
-    let current = "";
-
-    let insideQuotes = false;
-
-
-    for (let i = 0; i < line.length; i++) {
-
-        const character = line[i];
-
-
-        if (character === '"') {
-
-            if (insideQuotes && line[i + 1] === '"') {
-
-                current += '"';
-
-                i++;
-
-            } else {
-
-                insideQuotes = !insideQuotes;
-
-            }
-
-        }
-
-        else if (character === "," && !insideQuotes) {
-
-            values.push(current);
-
-            current = "";
-
-        }
-
-        else {
-
-            current += character;
-
-        }
-
-    }
-
-
-    values.push(current);
-
-    return values;
-
-}
-
-
-/* =====================================
-   PREPARE IMPORTED HISTORY RECORD
-===================================== */
-
-function createImportedRecord(values) {
-
-    let dateText;
-
-    let timeText;
-
-    let building;
-
-    let street;
-
-    let pga;
-
-    let status;
-
-
-    // New CSV format:
-    // Date, Time, Building, Street, PGA, Status
-
-    if (values.length >= 6) {
-
-        dateText = values[0].trim();
-
-        timeText = values[1].trim();
-
-        building = values[2].trim();
-
-        street = values[3].trim();
-
-        pga = values[4].trim();
-
-        status = values[5].trim();
-
-    }
-
-
-    // Previous CSV format:
-    // Date and Time, Building, PGA, Location, Status
-
-    else if (values.length >= 5) {
-
-        const dateTime = values[0].trim();
-
-        building = values[1].trim();
-
-        pga = values[2].trim();
-
-        street = values[3].trim();
-
-        status = values[4].trim();
-
-
-        const parsedDate = new Date(dateTime);
-
-
-        if (!Number.isNaN(parsedDate.getTime())) {
-
-            dateText = parsedDate.toLocaleDateString();
-
-            timeText = parsedDate.toLocaleTimeString();
-
-        } else {
-
-            dateText = dateTime;
-
-            timeText = "";
-
-        }
-
-    }
-
-    else {
-
-        return null;
-
-    }
-
-
-    const numericPGA = Number(pga);
-
-
-    const validStatuses = [
-
-        "Normal",
-
-        "Elevated",
-
-        "Breached",
-
-        "Offline"
+        { wch: 16 }
 
     ];
 
+    const workbook = XLSX.utils.book_new();
 
-    if (
+    XLSX.utils.book_append_sheet(
 
-        building === "" ||
+        workbook,
 
-        !Number.isFinite(numericPGA) ||
+        worksheet,
 
-        !validStatuses.includes(status)
-
-    ) {
-
-        return null;
-
-    }
-
-
-    // Try to reconstruct timestamp
-    const parsedTimestamp = new Date(
-
-        `${dateText} ${timeText}`
+        "Seismic History"
 
     );
 
+    XLSX.writeFile(
 
-    return {
+        workbook,
 
-        timestamp: Number.isNaN(parsedTimestamp.getTime())
+        "SEVA_Seismic_History.xlsx"
 
-            ? null
-
-            : parsedTimestamp.getTime(),
-
-        dateText: dateText,
-
-        timeText: timeText,
-
-        building: building,
-
-        street: street,
-
-        pga: numericPGA.toFixed(3),
-
-        status: status
-
-    };
+    );
 
 }
 
 
-/* =====================================
-   CSV IMPORT
-===================================== */
-
-function setupCSVImport() {
-
-    const importInput =
-        document.getElementById("importCSV");
-
-
-    if (!importInput) {
-
-        return;
-
-    }
-
-
-    importInput.addEventListener("change", function (event) {
-
-        const file = event.target.files[0];
-
-
-        if (!file) {
-
-            return;
-
-        }
-
-
-        const reader = new FileReader();
-
-
-        reader.onload = function (loadEvent) {
-
-            try {
-
-                const lines = String(loadEvent.target.result)
-
-                    .replace(/^\uFEFF/, "")
-
-                    .split(/\r?\n/)
-
-                    .filter(line => line.trim() !== "");
-
-
-                if (lines.length < 2) {
-
-                    alert("The CSV file contains no records.");
-
-                    return;
-
-                }
-
-
-                let importedCount = 0;
-
-
-                // Skip the header row
-                lines.slice(1).forEach(line => {
-
-                    const values = parseCSVLine(line);
-
-
-                    const record = createImportedRecord(values);
-
-
-                    if (!record) {
-
-                        return;
-
-                    }
-
-
-                    historyRecords.unshift(record);
-                    importedHistoryRecords.unshift(record);
-
-                    importedCount++;
-
-                });
-
-
-                // Keep maximum 500 records
-                if (historyRecords.length > 500) {
-
-                    historyRecords = historyRecords.slice(0, 500);
-
-                }
-
-
-                // Update dashboard and history
-                updateOverview();
-
-                filterHistoryRecords();
-
-
-                alert(
-
-                    `${importedCount} record(s) successfully imported.`
-
-                );
-
-
-            }
-
-            catch (error) {
-
-                console.error("CSV import error:", error);
-
-                alert(
-
-                    "Unable to import CSV. Please check the file format."
-
-                );
-
-            }
-
-            finally {
-
-                event.target.value = "";
-
-            }
-
-        };
-
-
-        reader.onerror = function () {
-
-            alert("Unable to read the selected file.");
-
-            event.target.value = "";
-
-        };
-
-
-        reader.readAsText(file);
-
-    });
-
-}
-
-
-/* =====================================
-   DEMONSTRATION SENSOR DATA
-
-   Generates simulated PGA readings.
-
-   NOT actual ADXL355 readings.
-===================================== */
+// =====================================
+// DEMONSTRATION SENSOR DATA
+//
+// Generates simulated PGA readings.
+// NOT actual ADXL355 readings.
+// =====================================
 
 function simulateSensorData() {
 
     buildings.forEach(building => {
 
-
         // Simulated PGA from 0.00 to 2.40 m/s²
         building.pga = Math.random() * 2.4;
-
 
         // Determine building status
         building.status = determineStatus(
@@ -1959,12 +1824,13 @@ function simulateSensorData() {
 
         );
 
+        // Record capture time
+        building.lastCapture = Date.now();
 
         // Add historical record
         addHistory(building);
 
     });
-
 
     // Limit history to 500 records
     if (historyRecords.length > 500) {
@@ -1973,18 +1839,14 @@ function simulateSensorData() {
 
     }
 
-
-    // Update building table
+    // Update building tables
     updateBuildingTable();
 
-
-    // Update GPS map
+    // Update GPS maps
     updateMapMarkers();
-
 
     // Update summary cards
     updateOverview();
-
 
     // Get highest PGA
     const highestPGA = Math.max(
@@ -1993,458 +1855,22 @@ function simulateSensorData() {
 
     );
 
-
     // Update sensor readings
     updateSensorReadings(highestPGA);
 
-
-    // Update activity graph
+    // Update PGA waveform source value
     updateChart(highestPGA);
 
-
-    // Refresh history filtering and table
+    // Refresh history table and filters
     filterHistoryRecords();
+    
 
-}
-
-
-/* =====================================
-   RELAY TELEMETRY POLLING & RENDERING
-===================================== */
-
-function setRelayFlagDisplay(elementId, isActive, rawLevel, activeKindClass) {
-
-    const container = document.getElementById(elementId);
-
-    if (!container) {
-
-        return;
-
-    }
-
-    const valueElement = container.querySelector(".relay-flag-value");
-
-    container.classList.remove("is-active", "flag-ok", "flag-warn", "flag-crit");
-
-    if (typeof isActive !== "boolean") {
-
-        if (valueElement) {
-
-            valueElement.textContent = "--";
-
-        }
-
-        return;
-
-    }
-
-    if (isActive) {
-
-        container.classList.add("is-active", activeKindClass);
-
-    }
-
-    if (valueElement) {
-
-        const pinLabel = rawLevel === 0 ? "LOW=0" : "HIGH=1";
-        valueElement.textContent = `${isActive ? "ACTIVE" : "OFF"} (${pinLabel})`;
-
+    // Settings: show the alert banner and play the ringtone
+    if (typeof sevaNotify === "function") {
+        sevaNotify(buildings);
     }
 
 }
-
-
-function renderRelayLatest(data) {
-
-    latestRelayTelemetry = data;
-
-    const sourceBadge = document.getElementById("relaySourceBadge");
-    const towerBadge = document.getElementById("towerWiredBadge");
-    const benchBadge = document.getElementById("benchVerificationBadge");
-    const deltaGElement = document.getElementById("deltaGValue");
-    const rmsGElement = document.getElementById("rmsGValue");
-    const gateBadge = document.getElementById("gateStatusBadge");
-    const stateBadge = document.getElementById("relayStateBadge");
-    const ageNote = document.getElementById("relayAgeNote");
-
-    const pgaElement = document.getElementById("pgaValue");
-    const xElement = document.getElementById("xValue");
-    const yElement = document.getElementById("yValue");
-    const zElement = document.getElementById("zValue");
-    const onlineElement = document.getElementById("onlineSensors");
-    const offlineElement = document.getElementById("offlineSensors");
-    const transmissionElement = document.getElementById("lastTransmission");
-
-    if (sourceBadge) {
-
-        const sourceText = data.source === "live" ? "Live Log" : "Fixture Fallback";
-        const statusSuffix = data.offline
-            ? (data.id_ok !== 1 ? "OFFLINE" : "STALE")
-            : "ONLINE";
-
-        sourceBadge.textContent = `${sourceText} · ${statusSuffix}`;
-        sourceBadge.className = data.offline
-            ? "telemetry-pill pill-warn"
-            : "telemetry-pill pill-ok";
-
-    }
-
-    if (towerBadge) {
-
-        towerBadge.textContent = data.tower_wired ? "Tower: Wired" : "Tower: Not Wired";
-        towerBadge.className = data.tower_wired
-            ? "telemetry-pill pill-ok"
-            : "telemetry-pill pill-muted";
-
-    }
-
-    if (benchBadge) {
-
-        if (data.alarm_badge) {
-
-            benchBadge.textContent = data.alarm_badge;
-            benchBadge.classList.remove("hidden");
-
-        } else {
-
-            benchBadge.classList.add("hidden");
-
-        }
-
-    }
-
-    const hasData = Boolean(data.has_data);
-
-    if (deltaGElement) {
-
-        deltaGElement.textContent = hasData && typeof data.delta_g === "number"
-            ? data.delta_g.toFixed(4)
-            : "--";
-
-    }
-
-    if (rmsGElement) {
-
-        rmsGElement.textContent = hasData && typeof data.rms_g === "number"
-            ? data.rms_g.toFixed(4)
-            : "--";
-
-    }
-
-    if (gateBadge) {
-
-        const gate = hasData && data.gate_status ? data.gate_status : "--";
-        gateBadge.textContent = gate;
-
-        if (gate === "PASS") {
-
-            gateBadge.className = "telemetry-pill pill-pass";
-
-        } else if (gate === "GATED") {
-
-            gateBadge.className = "telemetry-pill pill-gated";
-
-        } else {
-
-            gateBadge.className = "telemetry-pill pill-muted";
-
-        }
-
-    }
-
-    if (stateBadge) {
-
-        const stateText = data.state || "OFFLINE";
-        stateBadge.textContent = stateText;
-
-        if (stateText === "CRIT") {
-
-            stateBadge.className = "telemetry-pill pill-crit";
-
-        } else if (stateText === "WARN") {
-
-            stateBadge.className = "telemetry-pill pill-warn";
-
-        } else if (stateText === "OK" || stateText === "NOMINAL") {
-
-            stateBadge.className = "telemetry-pill pill-ok";
-
-        } else {
-
-            stateBadge.className = "telemetry-pill pill-muted";
-
-        }
-
-    }
-
-    if (ageNote) {
-
-        if (!hasData || typeof data.age_s !== "number") {
-
-            ageNote.textContent = "Age: -- (offline)";
-
-        } else if (data.id_ok !== 1) {
-
-            ageNote.textContent = `Age: ${data.age_s.toFixed(1)}s · id_ok=0 (OFFLINE)`;
-
-        } else if (data.stale) {
-
-            ageNote.textContent = `Age: ${data.age_s.toFixed(1)}s · STALE (>2.0s)`;
-
-        } else {
-
-            ageNote.textContent = `Age: ${data.age_s.toFixed(1)}s · OK`;
-
-        }
-
-    }
-
-    const relays = data.relays || {};
-    const gpioLevels = data.gpio_levels || data.raw_gpio || {};
-
-    setRelayFlagDisplay("relayFlagWarn", relays.warn_27, gpioLevels.warn_27, "flag-warn");
-    setRelayFlagDisplay("relayFlagCrit", relays.crit_22, gpioLevels.crit_22, "flag-crit");
-    setRelayFlagDisplay("relayFlagBuzzer", relays.buzzer_17, gpioLevels.buzzer_17, "flag-crit");
-    setRelayFlagDisplay("relayFlagOk", relays.ok_23, gpioLevels.ok_23, "flag-ok");
-
-    if (hasData) {
-
-        const pgaMs2 = (data.delta_g || 0) * G_TO_MS2;
-
-        if (pgaElement) {
-            pgaElement.textContent = pgaMs2.toFixed(3);
-        }
-        if (xElement && typeof data.gx === "number") {
-            xElement.textContent = (data.gx * G_TO_MS2).toFixed(3);
-        }
-        if (yElement && typeof data.gy === "number") {
-            yElement.textContent = (data.gy * G_TO_MS2).toFixed(3);
-        }
-        if (zElement && typeof data.gz === "number") {
-            zElement.textContent = (data.gz * G_TO_MS2).toFixed(3);
-        }
-
-        if (buildings.length > 0) {
-
-            buildings[0].pga = Number(pgaMs2.toFixed(3));
-
-            if (data.offline) {
-
-                buildings[0].status = "Offline";
-
-            } else if (data.state === "CRIT") {
-
-                buildings[0].status = "Breached";
-
-            } else if (data.state === "WARN") {
-
-                buildings[0].status = "Elevated";
-
-            } else {
-
-                buildings[0].status = "Normal";
-
-            }
-
-        }
-
-    } else if (buildings.length > 0) {
-
-        buildings[0].status = "Offline";
-
-    }
-
-    if (onlineElement) {
-
-        onlineElement.textContent = data.offline ? 0 : 1;
-
-    }
-
-    if (offlineElement) {
-
-        offlineElement.textContent = data.offline ? 1 : 0;
-
-    }
-
-    if (transmissionElement) {
-
-        if (hasData && data.local_iso) {
-
-            const parsedDate = new Date(data.local_iso);
-            transmissionElement.textContent = Number.isNaN(parsedDate.getTime())
-                ? data.local_iso
-                : parsedDate.toLocaleTimeString();
-
-        } else {
-
-            transmissionElement.textContent = "Offline";
-
-        }
-
-    }
-
-    updateBuildingTable();
-    updateMapMarkers();
-    updateOverview();
-
-}
-
-
-function renderRelayHistory(historyPayload) {
-
-    const items = Array.isArray(historyPayload.items) ? historyPayload.items : [];
-
-    if (seismicChart) {
-
-        const chronological = items.slice(0, 15).reverse();
-
-        seismicChart.data.labels = chronological.map(item => {
-
-            const parsed = new Date(item.local_iso || item.utc_iso);
-            return Number.isNaN(parsed.getTime())
-                ? String(item.ts)
-                : parsed.toLocaleTimeString();
-
-        });
-
-        seismicChart.data.datasets[0].data = chronological.map(item =>
-            Number(((item.delta_g || 0) * G_TO_MS2).toFixed(3))
-        );
-
-        seismicChart.update();
-
-    }
-
-    const mappedStatus = item => {
-
-        if (item.id_ok !== 1) {
-            return "Offline";
-        }
-        if (item.state === "CRIT") {
-            return "Breached";
-        }
-        if (item.state === "WARN") {
-            return "Elevated";
-        }
-        return "Normal";
-
-    };
-
-    const relayHistoryRecords = items.map(item => {
-
-        const parsed = new Date(item.local_iso || item.utc_iso);
-        const timestamp = Number.isNaN(parsed.getTime())
-            ? Math.round((item.ts || 0) * 1000)
-            : parsed.getTime();
-
-        return {
-            timestamp,
-            building: "Barangay Hall (pi4-test1)",
-            street: `gate=${item.gate_status}, rms_g=${Number(item.rms_g).toFixed(4)}`,
-            pga: ((item.delta_g || 0) * G_TO_MS2).toFixed(3),
-            status: mappedStatus(item)
-        };
-
-    });
-
-    historyRecords = [...importedHistoryRecords, ...relayHistoryRecords].slice(0, 500);
-
-    const totalEvents = document.getElementById("totalEvents");
-    if (totalEvents) {
-
-        totalEvents.textContent = historyRecords.length;
-
-    }
-
-    filterHistoryRecords();
-
-}
-
-
-function renderRelayOfflineError(error) {
-
-    const sourceBadge = document.getElementById("relaySourceBadge");
-    const benchBadge = document.getElementById("benchVerificationBadge");
-    const stateBadge = document.getElementById("relayStateBadge");
-    const onlineElement = document.getElementById("onlineSensors");
-    const offlineElement = document.getElementById("offlineSensors");
-
-    if (sourceBadge) {
-
-        sourceBadge.textContent = "Backend Unreachable";
-        sourceBadge.className = "telemetry-pill pill-crit";
-
-    }
-
-    if (benchBadge) {
-
-        benchBadge.classList.add("hidden");
-
-    }
-
-    if (stateBadge) {
-
-        stateBadge.textContent = "OFFLINE";
-        stateBadge.className = "telemetry-pill pill-muted";
-
-    }
-
-    if (onlineElement) {
-
-        onlineElement.textContent = 0;
-
-    }
-
-    if (offlineElement) {
-
-        offlineElement.textContent = 1;
-
-    }
-
-    latestRelayTelemetry = {
-        has_data: false,
-        id_ok: 0,
-        offline: true,
-        stale: true,
-        tower_wired: false,
-        alarm_badge: null
-    };
-    updateSystemAlert();
-
-    console.warn("Relay telemetry fetch failed:", error);
-
-}
-
-
-async function pollRelayTelemetry() {
-
-    try {
-
-        const [latestRes, historyRes] = await Promise.all([
-            fetch(`${SEVA_API_BASE}/api/relay/latest`, { cache: "no-store" }),
-            fetch(`${SEVA_API_BASE}/api/relay/history?limit=100&order=desc`, { cache: "no-store" })
-        ]);
-
-        if (!latestRes.ok) {
-            throw new Error(`HTTP ${latestRes.status} on /api/relay/latest`);
-        }
-
-        const latestData = await latestRes.json();
-        renderRelayLatest(latestData);
-
-        if (historyRes.ok) {
-            const historyData = await historyRes.json();
-            renderRelayHistory(historyData);
-        }
-
-    } catch (error) {
-
-        renderRelayOfflineError(error);
-
-    }
-
-}
-
 
 /* =====================================
    INITIALIZE APPLICATION
@@ -2452,47 +1878,55 @@ async function pollRelayTelemetry() {
 
 document.addEventListener("DOMContentLoaded", function () {
 
-
     // Sidebar navigation
     setupNavigation();
 
+    // Sidebar hamburger toggle
+    setupMenuToggle();
 
     // History filter and search
     setupHistoryFilters();
 
+    // Export format menu
+    setupExportMenu();
 
-    // CSV import
-    setupCSVImport();
+    // Building search + dropdown
+    setupBuildingFilters();
 
+    // Initialize dashboard charts
+    initializeChart("seismicChart");
 
-    // Initialize Chart.js
-    initializeChart();
+    initializeChart("activityChart");
 
+    // Initialize maps
+    initializeMap("map");
 
-    // Initialize Leaflet
-    initializeMap();
-
+    initializeMap("activityMap");
 
     // Initial building table
     updateBuildingTable();
 
-
     // Initial summary cards
     updateOverview();
 
+    // Initial simulated sensor readings
+    simulateSensorData();
 
-    // Fetch live or fixture relay telemetry and poll every second
-    pollRelayTelemetry();
-    setInterval(pollRelayTelemetry, RELAY_POLL_INTERVAL_MS);
+    // Start continuously scrolling PGA waveform
+    startPGAWaveform();
 
+    // Update demonstration readings every 10 seconds
+    setInterval(simulateSensorData, 10000);
 
 });
 
 
-/* =====================================
-   HTML BUTTON ACCESS
-===================================== */
+// =====================================
+// HTML BUTTON ACCESS
+// =====================================
 
 window.showPage = showPage;
 
-window.exportCSV = exportCSV;
+window.exportHistoryPDF = exportHistoryPDF;
+
+window.exportHistoryExcel = exportHistoryExcel;
