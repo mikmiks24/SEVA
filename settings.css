@@ -1,0 +1,1038 @@
+
+/* =====================================
+   SEVA SETTINGS - ROYAL BLUE THEME
+   Uses variables from styles.css
+===================================== */
+
+:root {
+    --st-heading: #0B1E3D;
+}
+
+html[data-theme="dark"] {
+    --st-heading: #DBEAFE;
+}
+
+
+/* =====================================
+   GENERAL SETTINGS
+===================================== */
+
+body.hide-legend .map-legend {
+    display: none;
+}
+
+.btn-secondary {
+    background: transparent;
+    color: var(--st-heading);
+    border: 1px solid var(--primary);
+}
+
+.btn-secondary:hover {
+    background: var(--light-blue);
+    color: var(--primary);
+}
+
+.btn-danger {
+    background: #DC2626;
+    color: #FFFFFF;
+}
+
+.btn-danger:hover {
+    background: #B91C1C;
+}
+
+
+/* =====================================
+   SETTINGS SEARCH
+===================================== */
+
+.st-search {
+    position: relative;
+    margin-bottom: 20px;
+    max-width: 520px;
+}
+
+.st-search svg {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.st-search input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px 0 42px;
+    border: 1px solid var(--border);
+    border-radius: 23px;
+    background: var(--white);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+}
+
+.st-search input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+
+/* =====================================
+   SETTINGS LAYOUT
+===================================== */
+
+.st-layout {
+    display: block;
+}
+
+
+/* Settings navigation menu */
+
+.st-menu {
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    margin-bottom: 20px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(11, 30, 61, 0.055);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.st-menu::-webkit-scrollbar {
+    display: none;
+}
+
+
+/* Individual tabs */
+
+.st-tab {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-width: max-content;
+    padding: 12px 18px;
+    background: transparent;
+    color: var(--muted);
+    border: 0;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+        background .2s,
+        color .2s,
+        box-shadow .2s;
+}
+
+.st-tab:hover {
+    background: var(--light-blue);
+    color: var(--primary);
+}
+
+.st-tab.active {
+    background: var(--primary);
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+.st-tab svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+
+/* =====================================
+   SETTINGS PANELS
+===================================== */
+
+.st-panel {
+    display: none;
+}
+
+.st-panel.active,
+.searching .st-panel:not(.st-hide) {
+    display: block;
+}
+
+.st-hide {
+    display: none !important;
+}
+
+.st-empty {
+    padding: 30px;
+    text-align: center;
+    color: var(--muted);
+}
+
+.searching .st-menu {
+    opacity: .45;
+    pointer-events: none;
+}
+
+
+/* =====================================
+   SETTINGS ROWS
+===================================== */
+
+.st-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 16px 0;
+    border-top: 1px solid var(--border);
+}
+
+.st-row:first-of-type {
+    border-top: 0;
+}
+
+.st-row.col {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.st-info strong {
+    display: block;
+    color: var(--st-heading);
+    font-size: 14px;
+}
+
+.st-info span {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* =====================================
+   SELECT INPUTS
+===================================== */
+
+.st-select,
+.st-fields input,
+.st-pw input,
+.st-loc input {
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+}
+
+.st-select {
+    min-width: 210px;
+}
+
+.st-select:focus,
+.st-fields input:focus,
+.st-pw input:focus,
+.st-loc input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+
+/* =====================================
+   TOGGLE SWITCH
+===================================== */
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 26px;
+    flex: none;
+}
+
+.switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.slider {
+    position: absolute;
+    inset: 0;
+    background: #AAB6C5;
+    border-radius: 26px;
+    transition: background .2s;
+}
+
+.slider::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    background: #FFFFFF;
+    border-radius: 50%;
+    transition: transform .2s;
+}
+
+.switch input:checked + .slider {
+    background: var(--primary);
+}
+
+.switch input:checked + .slider::after {
+    transform: translateX(20px);
+}
+
+.switch input:focus-visible + .slider,
+.st-opt input:focus-visible + .st-opt-body {
+    outline: 3px solid rgba(37, 99, 235, 0.35);
+    outline-offset: 2px;
+}
+
+
+/* =====================================
+   OPTION CARDS
+===================================== */
+
+.st-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.st-opt {
+    position: relative;
+    display: block;
+    cursor: pointer;
+}
+
+.st-opt input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.st-opt-body {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    height: 100%;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--white);
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.st-opt:hover .st-opt-body {
+    border-color: #93C5FD;
+}
+
+.st-opt input:checked + .st-opt-body {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+    background: var(--light-blue);
+}
+
+.st-opt-body b {
+    font-size: 13px;
+    color: var(--st-heading);
+}
+
+.st-opt-body small {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+
+/* =====================================
+   STATUS DOTS
+===================================== */
+
+.dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.dot.g {
+    background: var(--green);
+}
+
+.dot.y {
+    background: var(--yellow);
+}
+
+.dot.r {
+    background: var(--red);
+}
+
+
+/* =====================================
+   THEME MINI PREVIEWS
+===================================== */
+
+.mini {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    height: 56px;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid #DCE5F0;
+}
+
+.mini u {
+    display: block;
+    height: 8px;
+    border-radius: 4px;
+    background: #2563EB;
+}
+
+.mini u + u {
+    width: 60%;
+    background: #AAB6C5;
+}
+
+.mini-light {
+    background: #F4F7FB;
+}
+
+.mini-dark {
+    background: #14243B;
+    border-color: #29415F;
+}
+
+.mini-dark u {
+    background: #60A5FA;
+}
+
+.mini-dark u + u {
+    background: #5A7190;
+}
+
+.mini-system {
+    background: linear-gradient(
+        105deg,
+        #F4F7FB 50%,
+        #14243B 50%
+    );
+}
+
+
+/* =====================================
+   RINGTONES
+===================================== */
+
+.st-row[hidden] {
+    display: none;
+}
+
+.st-fields label,
+.st-pw label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--st-heading);
+}
+
+.st-tones {
+    display: grid;
+    gap: 8px;
+}
+
+.st-tone {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--white);
+}
+
+.st-tone:has(input:checked) {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+    background: var(--light-blue);
+}
+
+.st-tone label:first-child {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--st-heading);
+}
+
+.st-tone input[type="radio"],
+.st-vol input {
+    accent-color: var(--primary);
+}
+
+.st-tone em {
+    display: block;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.st-play {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+}
+
+.st-play svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+
+.st-upload {
+    cursor: pointer;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* =====================================
+   VOLUME CONTROL
+===================================== */
+
+.st-vol {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--st-heading);
+}
+
+.st-vol input {
+    flex: 1;
+    max-width: 280px;
+}
+
+.st-vol output {
+    min-width: 40px;
+    color: var(--muted);
+    font-weight: 400;
+}
+
+
+/* =====================================
+   PROFILE AND PASSWORD
+===================================== */
+
+.st-profile {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.st-avatar {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.st-fields {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.st-fields input,
+.st-pw input {
+    width: 100%;
+    font-weight: 400;
+}
+
+.st-loc input {
+    width: 100%;
+    max-width: 420px;
+    font-weight: 400;
+}
+
+.st-loc small {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+
+/* =====================================
+   PASSWORD STRENGTH
+===================================== */
+
+.st-pw {
+    display: grid;
+    gap: 12px;
+    max-width: 380px;
+}
+
+.st-meter {
+    height: 6px;
+    margin-top: -4px;
+    border-radius: 4px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.st-meter i {
+    display: block;
+    height: 100%;
+    width: 0;
+    transition: width .25s, background .25s;
+}
+
+.st-hint {
+    margin-top: -6px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.st-pw-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+#pwMsg {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#pwMsg.ok {
+    color: var(--green);
+}
+
+#pwMsg.err {
+    color: var(--red);
+}
+
+
+/* =====================================
+   ABOUT SEVA
+===================================== */
+
+.st-kv {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.st-kv strong {
+    color: var(--st-heading);
+    font-size: 14px;
+}
+
+.st-kv > span {
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.st-kv a {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.st-tag {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background: var(--light-blue);
+    color: var(--primary-dark);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+
+/* =====================================
+   TOAST NOTIFICATIONS
+===================================== */
+
+.st-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    z-index: 2000;
+    max-width: calc(100% - 32px);
+    padding: 12px 18px;
+    border-radius: 10px;
+    border-left: 5px solid var(--green);
+    background: #14243B;
+    color: #FFFFFF;
+    font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+    transform: translate(-50%, 20px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+}
+
+.st-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.st-toast.warn {
+    border-left-color: var(--yellow);
+}
+
+.st-toast.err {
+    border-left-color: var(--red);
+}
+
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 600px) {
+
+    .st-cards,
+    .st-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .st-profile {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .st-row:not(.col) {
+        flex-wrap: wrap;
+    }
+
+    .st-select {
+        width: 100%;
+    }
+
+    .st-tab {
+        flex: none;
+        padding: 11px 14px;
+        font-size: 13px;
+    }
+
+    .st-kv {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}
+
+
+/* =====================================
+   REDUCED MOTION
+===================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
+
+
+/* =============================================
+   SETTINGS DARK MODE
+   Main dark-mode variables are in styles.css
+============================================= */
+
+/* Search */
+
+html[data-theme="dark"] .st-search input {
+    background: #172B45;
+    color: #E2EFFF;
+    border-color: #355477;
+}
+
+html[data-theme="dark"] .st-search input::placeholder {
+    color: #8298B4;
+}
+
+html[data-theme="dark"] .st-search svg {
+    stroke: #A5B6CC;
+}
+
+
+/* Settings navigation */
+
+html[data-theme="dark"] .st-menu {
+    background: #14243B;
+    border-color: #2B4260;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+}
+
+html[data-theme="dark"] .st-tab {
+    color: #A5B6CC;
+}
+
+html[data-theme="dark"] .st-tab:hover {
+    background: #203A5B;
+    color: #93C5FD;
+}
+
+html[data-theme="dark"] .st-tab.active {
+    background: #2563EB;
+    color: #FFFFFF;
+}
+
+
+/* Settings panels and rows */
+
+html[data-theme="dark"] .st-info strong,
+html[data-theme="dark"] .st-fields label,
+html[data-theme="dark"] .st-pw label,
+html[data-theme="dark"] .st-vol,
+html[data-theme="dark"] .st-kv strong {
+    color: #DBEAFE;
+}
+
+html[data-theme="dark"] .st-info span,
+html[data-theme="dark"] .st-hint,
+html[data-theme="dark"] .st-loc small {
+    color: #A5B6CC;
+}
+
+html[data-theme="dark"] .st-row {
+    border-top-color: #2B4260;
+}
+
+html[data-theme="dark"] .st-empty {
+    color: #A5B6CC;
+}
+
+
+/* Settings inputs */
+
+html[data-theme="dark"] .st-select,
+html[data-theme="dark"] .st-fields input,
+html[data-theme="dark"] .st-pw input,
+html[data-theme="dark"] .st-loc input {
+    background: #172B45;
+    color: #E2EFFF;
+    border-color: #355477;
+}
+
+html[data-theme="dark"] .st-select:focus,
+html[data-theme="dark"] .st-fields input:focus,
+html[data-theme="dark"] .st-pw input:focus,
+html[data-theme="dark"] .st-loc input:focus {
+    border-color: #60A5FA;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15);
+}
+
+
+/* Toggle switch */
+
+html[data-theme="dark"] .slider {
+    background: #52677F;
+}
+
+html[data-theme="dark"] .switch input:checked + .slider {
+    background: #3B82F6;
+}
+
+
+/* Option cards */
+
+html[data-theme="dark"] .st-opt-body {
+    background: #172B45;
+    border-color: #2B4260;
+}
+
+html[data-theme="dark"] .st-opt-body b {
+    color: #DBEAFE;
+}
+
+html[data-theme="dark"] .st-opt-body small {
+    color: #A5B6CC;
+}
+
+html[data-theme="dark"] .st-opt:hover .st-opt-body {
+    border-color: #60A5FA;
+}
+
+html[data-theme="dark"] .st-opt input:checked + .st-opt-body {
+    background: #203A5B;
+    border-color: #60A5FA;
+    box-shadow: 0 0 0 1px #60A5FA;
+}
+
+
+/* Theme previews */
+
+html[data-theme="dark"] .mini {
+    border-color: #355477;
+}
+
+html[data-theme="dark"] .mini-light {
+    background: #F4F7FB;
+}
+
+html[data-theme="dark"] .mini-dark {
+    background: #14243B;
+    border-color: #355477;
+}
+
+html[data-theme="dark"] .mini-system {
+    background: linear-gradient(
+        105deg,
+        #F4F7FB 50%,
+        #14243B 50%
+    );
+}
+
+
+/* Ringtone cards */
+
+html[data-theme="dark"] .st-tone {
+    background: #172B45;
+    border-color: #2B4260;
+}
+
+html[data-theme="dark"] .st-tone label:first-child {
+    color: #DBEAFE;
+}
+
+html[data-theme="dark"] .st-tone em {
+    color: #A5B6CC;
+}
+
+html[data-theme="dark"] .st-tone:has(input:checked) {
+    background: #203A5B;
+    border-color: #60A5FA;
+    box-shadow: 0 0 0 1px #60A5FA;
+}
+
+html[data-theme="dark"] .st-tone input[type="radio"],
+html[data-theme="dark"] .st-vol input {
+    accent-color: #60A5FA;
+}
+
+
+/* Volume and password */
+
+html[data-theme="dark"] .st-vol output {
+    color: #A5B6CC;
+}
+
+html[data-theme="dark"] .st-meter {
+    background: #2B4260;
+}
+
+
+/* Profile */
+
+html[data-theme="dark"] .st-avatar {
+    background: #2563EB;
+    color: #FFFFFF;
+}
+
+
+/* About SEVA */
+
+html[data-theme="dark"] .st-kv > span {
+    color: #DCE7F5;
+}
+
+html[data-theme="dark"] .st-kv a {
+    color: #93C5FD;
+}
+
+html[data-theme="dark"] .st-tag {
+    background: #203A5B;
+    color: #93C5FD;
+}
+
+
+/* Settings buttons */
+
+html[data-theme="dark"] .btn-secondary {
+    background: transparent;
+    color: #93C5FD;
+    border-color: #60A5FA;
+}
+
+html[data-theme="dark"] .btn-secondary:hover {
+    background: #203A5B;
+}
+
+html[data-theme="dark"] .btn-danger {
+    background: #DC2626;
+    color: #FFFFFF;
+}
+
+html[data-theme="dark"] .btn-danger:hover {
+    background: #B91C1C;
+}
+
+
+/* Toast */
+
+html[data-theme="dark"] .st-toast {
+    background: #203A5B;
+    color: #FFFFFF;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+
+/* Dark mode scrollbar */
+
+html[data-theme="dark"] .st-menu::-webkit-scrollbar {
+    display: none;
+}
+
+html[data-theme="dark"] .st-menu {
+    scrollbar-color: #355477 #14243B;
+}

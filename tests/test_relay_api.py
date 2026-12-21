@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -268,9 +269,139 @@ class RelayApiTests(unittest.TestCase):
         client = TestClient(create_app())
         self.assertEqual(client.get("/").status_code, 200)
         self.assertEqual(client.get("/styles.css").status_code, 200)
+        self.assertEqual(client.get("/settings.css").status_code, 200)
         self.assertEqual(client.get("/app.js").status_code, 200)
+        self.assertEqual(client.get("/settings.js").status_code, 200)
+        self.assertEqual(client.get("/dashboard-icon.svg").status_code, 200)
+        self.assertEqual(client.get("/settings-icon.svg").status_code, 200)
+        self.assertEqual(client.get("/vendor/chart.umd.min.js").status_code, 200)
         self.assertEqual(client.get("/train_1d_cnn.py").status_code, 404)
         self.assertEqual(client.get("/seva_dataset/metadata.csv").status_code, 404)
+
+    def test_control_store_and_endpoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            control_path = Path(tmpdir) / "seva_control.json"
+            log_path = Path(tmpdir) / "relay.csv"
+            log_path.write_text(
+                HEADER + "\n" + make_csv_row(
+                    1797783000.0,
+                    delta_g=0.250,
+                    rms_g=0.110,
+                    gate_status="PASS",
+                    state="CRIT",
+                    relay_crit_22=1,
+                    relay_buzzer_17=1,
+                    relay_ok_23=0,
+                ) + "\n",
+                encoding="utf-8",
+            )
+
+            app = create_app(now_fn=lambda: 1797783000.5)
+            client = TestClient(app)
+
+            with patch.dict(
+                os.environ,
+                {"SEVA_RELAY_LOG_PATH": str(log_path), "SEVA_CONTROL_PATH": str(control_path)},
+            ):
+                # Default control state included in /api/relay/latest
+                latest0 = client.get("/api/relay/latest").json()
+                self.assertEqual(
+                    latest0["control"],
+                    {
+                        "mute_buzzer": False,
+                        "drill_mode": False,
+                        "clear_latch_seq": 0,
+                        "emergency_seq": 0,
+                        "event_status": "pending",
+                        "updated_at": None,
+                    },
+                )
+
+                # Mute Sound is audio-only: toggles mute_buzzer without touching seqs or event_status
+                res_mute = client.post("/api/relay/control/mute-buzzer").json()
+                self.assertTrue(res_mute["ok"])
+                self.assertTrue(res_mute["control"]["mute_buzzer"])
+                self.assertEqual(res_mute["control"]["clear_latch_seq"], 0)
+                self.assertEqual(res_mute["control"]["emergency_seq"], 0)
+                self.assertEqual(res_mute["control"]["event_status"], "pending")
+                self.assertIsNotNone(res_mute["control"]["updated_at"])
+
+                # Initiate Emergency increments emergency_seq and preserves current mute_buzzer setting
+                res_confirm = client.post("/api/relay/control/initiate-emergency").json()
+                self.assertEqual(res_confirm["control"]["event_status"], "confirmed_emergency")
+                self.assertEqual(res_confirm["control"]["emergency_seq"], 1)
+                self.assertTrue(res_confirm["control"]["mute_buzzer"])
+
+                res_confirm2 = client.post("/api/relay/control/confirm-emergency").json()
+                self.assertEqual(res_confirm2["control"]["emergency_seq"], 2)
+
+                # Dismiss False Alarm increments clear_latch_seq and leaves mute_buzzer unchanged
+                res_dismiss = client.post("/api/relay/control/dismiss-false-alarm").json()
+                self.assertEqual(res_dismiss["control"]["event_status"], "false_alarm")
+                self.assertTrue(res_dismiss["control"]["mute_buzzer"])
+                self.assertEqual(res_dismiss["control"]["clear_latch_seq"], 1)
+
+                # Unmute explicitly, then dismiss again -> mute_buzzer remains False
+                client.post("/api/relay/control/mute-buzzer", json={"muted": False})
+                res_dismiss2 = client.post("/api/relay/control/dismiss-false-alarm").json()
+                self.assertEqual(res_dismiss2["control"]["clear_latch_seq"], 2)
+                self.assertFalse(res_dismiss2["control"]["mute_buzzer"])
+
+                # Drill mode toggle + explicit payload
+                res_drill = client.post("/api/relay/control/drill-mode", json={"enabled": True}).json()
+                self.assertTrue(res_drill["control"]["drill_mode"])
+                res_drill_off = client.post("/api/relay/control/drill-mode").json()
+                self.assertFalse(res_drill_off["control"]["drill_mode"])
+
+                # Atomic write left valid JSON and no temp files
+                files_in_dir = [p.name for p in Path(tmpdir).iterdir()]
+                self.assertIn("seva_control.json", files_in_dir)
+                self.assertFalse(any(name.endswith(".tmp") for name in files_in_dir))
+                on_disk = json.loads(control_path.read_text(encoding="utf-8"))
+                self.assertEqual(on_disk["clear_latch_seq"], 2)
+                self.assertEqual(on_disk["emergency_seq"], 2)
+                self.assertEqual(on_disk["event_status"], "false_alarm")
+
+                # /api/relay/latest reflects updated control state alongside CSV telemetry
+                latest1 = client.get("/api/relay/latest").json()
+                self.assertEqual(latest1["state"], "CRIT")
+                self.assertFalse(latest1["stale"])
+                self.assertEqual(latest1["control"]["clear_latch_seq"], 2)
+                self.assertEqual(latest1["control"]["emergency_seq"], 2)
+                self.assertEqual(latest1["control"]["event_status"], "false_alarm")
+                self.assertFalse(latest1["control"]["mute_buzzer"])
+
+    def test_cnn_status_included_in_latest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cnn_path = Path(tmpdir) / "seva_cnn_status.json"
+            cnn_path.write_text(
+                json.dumps(
+                    {
+                        "available": True,
+                        "ready": True,
+                        "status": "seismic",
+                        "label": "SEISMIC",
+                        "verified": True,
+                        "prob": 0.9412,
+                        "logit": 2.77,
+                        "threshold": 0.5,
+                        "buffer_samples": 3000,
+                        "target_samples": 3000,
+                        "latency_ms": 3.1,
+                        "updated_at": "2026-12-20T22:39:00+00:00",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            app = create_app(now_fn=lambda: 1797806341.0)
+            client = TestClient(app)
+            with patch.dict(os.environ, {"SEVA_CNN_STATUS_PATH": str(cnn_path)}):
+                res = client.get("/api/relay/latest").json()
+                self.assertTrue(res["cnn"]["available"])
+                self.assertTrue(res["cnn"]["ready"])
+                self.assertTrue(res["cnn"]["verified"])
+                self.assertFalse(res["cnn"]["stale"])
+                self.assertAlmostEqual(res["cnn"]["prob"], 0.9412, places=4)
 
 
 if __name__ == "__main__":
