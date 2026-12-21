@@ -1,0 +1,143 @@
+File: D:\SM_DATABASE\I_ILOCOS\EVT\2022\2022_0727_0043_ISNR.EVT  Jul 27, 2022  08:56:22.000
+EVT Header, Version 1.40, S/N 546
+ ROCK  Stn: ISNR  Site: ISNR
+ 3  channel unit, 3 channel(s) selected:  1 2 3
+ Channel(s) triggered:  1
+Comment: Narvacan, Ilocos Sur
+UserCodes:   0  0  0  0
+
+Main battery: charging, minimum alarm voltage: 0.0V
+   24 bit A/D with group delay: 0 msec
+Temperature: 46.8 deg.C
+
+Restart Source(s):
+None Known
+
+System Error(s):
+None Known
+
+I/O Error(s): 0
+
+Block File Transfer Buffer: Dynamic 256-2048
+
+Altus Time Source: GPS
+Event Start Time: Jul 27, 2022  00:43:02.000
+Event Trigger Time: Jul 27, 2022  00:43:32.730
+
+Samples per second: 100
+Duration: 779.0 seconds
+Pre-event: 30 seconds
+Minimum runtime: 0 seconds
+Post-event: 120 seconds
+Array propagation window: 0 seconds
+Storage: Primary A:, Secondary A:
+
+Digital Field Station: OFF
+
+Program versions: bootBlk 3.00, appBlk 3.14, dspBlk 0.00
+
+User input or GPS averaged:
+Instrument latitude: 17.427416 Degrees North
+Instrument longitude: 120.474800 Degrees East
+Instrument elevation: 20 Meters relative sea level
+
+GPS latitude: 17.42 Degrees North
+GPS longitude: 120.47 Degrees East
+GPS altitude: 20 Meters relative sea level
+
+Ch                    1               2               3
+  MaxPeak:        0.3001449V      0.2312708V      0.0762454V
+   at seconds:        47.150          42.660          39.990
+  MinPeak:       -0.3451413V     -0.1742020V     -0.0774285V
+   at seconds:        44.520          43.510          43.200
+  Mean:          -0.0151825V      0.0454554V      0.0017419V
+  AcqOffset:      0.0000000V      0.0000000V      0.0000000V
+
+Ch                    1               2               3
+  Chan ID:           HNN,            HNE,            HNZ,
+  Sensors:     EpiSensor [a]   EpiSensor [a]   EpiSensor [a]
+                  s/n 68938       s/n 68939       s/n 68940
+  Mapped Channel:         1               2               3
+  Inverted:              no              no              no
+  Displace, N:            0               0               0
+  Displace, E:            0               0               0
+  Displace, U:            0               0               0
+  Alt,Azi(deg):     0,    0         0,    0         0,    0
+
+Ch                    1               2               3
+  Gain:                   1               1               1
+  Fullscale:          2.50V           2.50V           2.50V
+  Sensitivity:    1.2518V/g       1.2493V/g       1.2528V/g
+  Damping:           0.7000          0.7000          0.7000
+  NatFreq:         202.00Hz        208.00Hz        206.00Hz
+  EpiSensor only:
+   CalCoil:          0.0581          0.0583          0.0594
+   Sensor Gain:           2               2               2
+   Range:            2 [2g]          2 [2g]          2 [2g]
+   Sensed Range:     2 [2g]          2 [2g]          2 [2g]
+
+Ch                          1               2               3
+Trigger Filter:        Classic SM      Classic SM      Classic SM
+Trigger Type:           Threshold       Threshold       Threshold
+ Trigger Threshold:      0.025%FS        0.025%FS        0.025%FS
+ Detrigger Threshold:    0.020%FS        0.020%FS        0.020%FS
+ STA Length(sec):            ----            ----            ----
+ LTA Length(sec):            ----            ----            ----
+ Trigger Ratio:              ----            ----            ----
+ Detrigger% of Trigger:      ----            ----            ----
+Alarm Trig Threshold:    2.000%FS        2.000%FS        2.000%FS
+Votes:                          1               1               1
+
+Anti-alias Filter: Non-Causal
+External Trigger Votes: 1
+Keyboard Trigger Votes: 0
+Stream: Votes to trigger: 1, Votes to detrigger: 1
+
+GPS Free Field
+GPS turn on interval: 0 minute(s)
+GPS maximum on time: 0 minute(s)
+All times as set manually, or 0.00 hour(s) from UTC if from GPS
+Clock Source: GPS
+GPS Status byte decoded:
+  GPS present
+  GPS power is ON
+GPS SOH byte:
+ Doing position fixes
+GPS updated the RTC 1 times since last reset
+Drift at last two RTC updates to UTC: 0 & 0 msec
+Last GPS update times were:
+  Jun 30, 2022  22:58:38.000 & none
+Last GPS turn on times were:
+  none & none
+Last GPS lock times were:
+  Jun 30, 2022  22:56:02.000 & none
+Count of times GPS lock timed out: 0
+
+Modem strings [null terminated] from header:
+  Initialization: 
+  Dialing prefix: 
+  Dialing suffix: 
+  Hangup command: 
+  Callout message: 
+  Callout acknowledge message: 
+Cellular phone parameters:
+  Cellular Phone Power Control (CPPC) output disabled
+  CPPC duration: 0 minutes
+  CPPC warmup: 0 minutes
+  Cellular trigger disabled
+  Call-in windows times or timed event start times:
+   00:00   00:00   00:00   00:00   00:00
+Checkin Time (callout): 00:00, skip 0 days
+Phone Numbers:
+  1:     2: 
+Auto answer/call modes:
+  None
+Wait for connection 0 seconds
+Pause 0 seconds between calls
+Extend pause between calls 0 minutes
+Max dial attempts: 0
+
+Ch                    HNN             HNE             HNZ
+  Peak-to-peak:    0.645286V       0.405473V       0.153674V
+
+

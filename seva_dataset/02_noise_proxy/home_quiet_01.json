@@ -1,0 +1,14 @@
+{
+  "file": "/home/sepanx/seva_dataset/02_noise_proxy/home_quiet_01.npy",
+  "shape": [
+    30000,
+    3
+  ],
+  "dtype": "float32",
+  "target_hz": 100.0,
+  "requested_seconds": 300.0,
+  "actual_seconds": 299.99,
+  "approx_dropped_ticks": 0,
+  "start_utc": "2026-12-20T11:20:00.375997+00:00",
+  "scale_lsb_per_g": 256000.0
+}

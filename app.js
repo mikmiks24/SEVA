@@ -12,7 +12,7 @@ const buildings = [
         latitude: 14.4485,
         longitude: 121.0190,
         tolerance: 2.0,
-        pga: 0.20,
+        pga: 0,
         magnitude: "N/A",
         status: "Normal"
     },
@@ -24,7 +24,7 @@ const buildings = [
         latitude: 14.4500,
         longitude: 121.0210,
         tolerance: 2.0,
-        pga: 0.30,
+        pga: 0,
         magnitude: "N/A",
         status: "Normal"
     },
@@ -36,7 +36,7 @@ const buildings = [
         latitude: 14.4460,
         longitude: 121.0170,
         tolerance: 2.0,
-        pga: 0.40,
+        pga: 0,
         magnitude: "N/A",
         status: "Normal"
     }
@@ -48,7 +48,32 @@ const buildings = [
 // GLOBAL VARIABLES
 // =====================================
 
+const SEVA_API_BASE =
+    typeof window.SEVA_API_BASE === "string"
+        ? window.SEVA_API_BASE
+        : (window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "");
+
+const G_TO_MS2 = 9.80665;
+const RELAY_POLL_INTERVAL_MS = 1000;
+const RMS_GATE_MS2 = 0.015 * G_TO_MS2;
+const WARN_DELTA_MS2 = 0.08 * G_TO_MS2;
+const CRIT_DELTA_MS2 = 0.20 * G_TO_MS2;
+
+function isCriticalState(state) {
+    const s = String(state || "").toUpperCase();
+    return s === "CRIT" || s === "CRITICAL";
+}
+
+function isWarningState(state) {
+    const s = String(state || "").toUpperCase();
+    return s === "WARN" || s === "WARNING";
+}
+
+let latestRelayTelemetry = null;
+let pendingControlAction = null;
+let controlRequestInFlight = false;
 let historyRecords = [];
+let importedHistoryRecords = [];
 let visibleHistoryRecords = [];
 
 let latestPGAReading = 0;
@@ -58,9 +83,14 @@ let waveformTimer = null;
 const PGA_WAVEFORM_POINTS = 90;
 const PGA_WAVEFORM_INTERVAL_MS = 100;
 
+const MAP_HOME_CENTER = [14.4482, 121.0190];
+const MAP_HOME_ZOOM = 16;
+
 const maps = {};
 const mapMarkers = {};
+const mapFullscreenButtons = {};
 const seismicCharts = {};
+let mapShortcutsBound = false;
 
 
 // =====================================
@@ -136,6 +166,7 @@ function showPage(pageId) {
 
             if (seismicCharts[visibleChartId]) {
                 seismicCharts[visibleChartId].resize();
+                seismicCharts[visibleChartId].update("none");
             }
 
         }, 150);
@@ -268,6 +299,130 @@ function determineStatus(pga, tolerance) {
 // LEAFLET MAP INITIALIZATION
 // =====================================
 
+function recenterMap(mapId) {
+
+    const mapInstance = maps[mapId];
+    if (!mapInstance) return;
+    mapInstance.setView(MAP_HOME_CENTER, MAP_HOME_ZOOM, { animate: true });
+
+}
+
+
+function syncFullscreenButtonState(mapId) {
+
+    const mapElement = document.getElementById(mapId);
+    const btn = mapFullscreenButtons[mapId];
+    const mapInstance = maps[mapId];
+    if (!mapElement) return;
+
+    const isFs =
+        document.fullscreenElement === mapElement ||
+        mapElement.classList.contains("map-fullscreen");
+
+    if (btn) {
+        btn.classList.toggle("is-fullscreen", isFs);
+        btn.setAttribute("aria-pressed", String(isFs));
+        btn.title = isFs ? "Exit fullscreen" : "Fullscreen map";
+        btn.innerHTML = isFs
+            ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+
+    if (mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 120);
+    }
+
+}
+
+
+function toggleMapFullscreen(mapId) {
+
+    const mapElement = document.getElementById(mapId);
+    if (!mapElement) return;
+
+    const isNativeFs = document.fullscreenElement === mapElement;
+    const isCssFs = mapElement.classList.contains("map-fullscreen");
+
+    if (isNativeFs && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {
+            mapElement.classList.remove("map-fullscreen");
+            syncFullscreenButtonState(mapId);
+        });
+        return;
+    }
+
+    if (isCssFs) {
+        mapElement.classList.remove("map-fullscreen");
+        syncFullscreenButtonState(mapId);
+        return;
+    }
+
+    if (mapElement.requestFullscreen) {
+        mapElement.requestFullscreen().catch(() => {
+            mapElement.classList.add("map-fullscreen");
+            syncFullscreenButtonState(mapId);
+        });
+    } else {
+        mapElement.classList.add("map-fullscreen");
+        syncFullscreenButtonState(mapId);
+    }
+
+}
+
+
+function setupMapShortcuts() {
+
+    if (mapShortcutsBound) return;
+    mapShortcutsBound = true;
+
+    document.addEventListener("fullscreenchange", () => {
+        Object.keys(maps).forEach(syncFullscreenButtonState);
+    });
+
+    document.addEventListener("keydown", event => {
+
+        if (event.key === "Escape") {
+            Object.keys(maps).forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.classList.contains("map-fullscreen")) {
+                    el.classList.remove("map-fullscreen");
+                    syncFullscreenButtonState(id);
+                }
+            });
+            return;
+        }
+
+        if (event.key !== "Home") return;
+
+        const target = event.target;
+        const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) {
+            return;
+        }
+
+        const fsEl = document.fullscreenElement || document.querySelector(".map-fullscreen");
+        if (fsEl && fsEl.id && maps[fsEl.id]) {
+            event.preventDefault();
+            recenterMap(fsEl.id);
+            return;
+        }
+
+        const dashVisible = !document.getElementById("dashboardView")?.classList.contains("hidden");
+        const activityVisible = !document.getElementById("activityMonitoringView")?.classList.contains("hidden");
+
+        if (dashVisible && maps.map) {
+            event.preventDefault();
+            recenterMap("map");
+        } else if (activityVisible && maps.activityMap) {
+            event.preventDefault();
+            recenterMap("activityMap");
+        }
+
+    });
+
+}
+
+
 function initializeMap(mapId = "map") {
 
     const mapElement = document.getElementById(mapId);
@@ -289,8 +444,8 @@ function initializeMap(mapId = "map") {
     }
 
     const mapInstance = L.map(mapId).setView(
-        [14.44577, 121.02714],
-        16
+        MAP_HOME_CENTER,
+        MAP_HOME_ZOOM
     );
 
     L.tileLayer(
@@ -303,9 +458,51 @@ function initializeMap(mapId = "map") {
         }
     ).addTo(mapInstance);
 
+    const HomeControl = L.Control.extend({
+        options: { position: "topleft" },
+        onAdd() {
+            const container = L.DomUtil.create("div", "leaflet-bar leaflet-control seva-map-control");
+            const link = L.DomUtil.create("a", "seva-map-btn", container);
+            link.href = "#";
+            link.setAttribute("role", "button");
+            link.title = "Return to target view (Home)";
+            link.setAttribute("aria-label", "Return map to target view");
+            link.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            L.DomEvent.disableClickPropagation(container);
+            L.DomEvent.on(link, "click", event => {
+                L.DomEvent.stop(event);
+                recenterMap(mapId);
+            });
+            return container;
+        }
+    });
+
+    const FullscreenControl = L.Control.extend({
+        options: { position: "topright" },
+        onAdd() {
+            const container = L.DomUtil.create("div", "leaflet-bar leaflet-control seva-map-control");
+            const link = L.DomUtil.create("a", "seva-map-btn", container);
+            link.href = "#";
+            link.setAttribute("role", "button");
+            link.setAttribute("aria-pressed", "false");
+            L.DomEvent.disableClickPropagation(container);
+            L.DomEvent.on(link, "click", event => {
+                L.DomEvent.stop(event);
+                toggleMapFullscreen(mapId);
+            });
+            mapFullscreenButtons[mapId] = link;
+            return container;
+        }
+    });
+
+    mapInstance.addControl(new HomeControl());
+    mapInstance.addControl(new FullscreenControl());
+
     maps[mapId] = mapInstance;
     mapMarkers[mapId] = {};
 
+    syncFullscreenButtonState(mapId);
+    setupMapShortcuts();
     updateMapMarkers();
 
 }
@@ -323,6 +520,10 @@ function getMarkerColor(status) {
 
     if (status === "Elevated") {
         return "#E5A000";
+    }
+
+    if (status === "Offline") {
+        return "#64748B";
     }
 
     return "#198754";
@@ -582,6 +783,11 @@ function updateBuildingTable() {
     );
 
     setText(
+        "bmOffline",
+        list.filter(b => b.status === "Offline").length
+    );
+
+    setText(
         "bmResultCount",
         `Showing ${list.length} of ${buildings.length} buildings.`
     );
@@ -809,9 +1015,7 @@ function updateOverview() {
             building.status === "Breached"
     ).length;
 
-    const affectedCount = buildings.filter(
-        building => building.status !== "Normal"
-    ).length;
+    const affectedCount = alertCount;
 
     if (activeAlerts) {
         activeAlerts.textContent = alertCount;
@@ -834,11 +1038,85 @@ function updateOverview() {
 // CURRENT SYSTEM ALERT
 // =====================================
 
+function formatAgeLabel(ageSeconds) {
+
+    if (typeof ageSeconds !== "number" || !Number.isFinite(ageSeconds)) {
+        return "--";
+    }
+    if (ageSeconds < 60) {
+        return `${ageSeconds.toFixed(1)}s`;
+    }
+    const mins = Math.floor(ageSeconds / 60);
+    if (mins < 60) {
+        const secs = Math.round(ageSeconds % 60);
+        return `${mins}m ${secs}s`;
+    }
+    const hours = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return `${hours}h ${remMins}m`;
+
+}
+
+
 function updateSystemAlert() {
 
     const alertBox = document.getElementById("systemAlert");
 
     if (!alertBox) return;
+
+    if (latestRelayTelemetry) {
+
+        const telemetry = latestRelayTelemetry;
+        const badgeHTML = telemetry.alarm_badge
+            ? ` <span class="alert-badge-inline">${escapeHTML(telemetry.alarm_badge)}</span>`
+            : "";
+
+        if (!telemetry.has_data || telemetry.id_ok !== 1) {
+
+            alertBox.className = "alert danger-alert";
+            alertBox.innerHTML =
+                "Sensor offline: Waiting for valid readings.";
+            return;
+
+        }
+
+        if (isCriticalState(telemetry.state)) {
+
+            alertBox.className = "alert danger-alert";
+            alertBox.innerHTML =
+                `Critical: Severe ground shaking detected (${Number(telemetry.delta_g).toFixed(4)} g` +
+                (telemetry.stale ? `, reading ${formatAgeLabel(telemetry.age_s)} old` : "") +
+                `).${badgeHTML}`;
+            return;
+
+        }
+
+        if (isWarningState(telemetry.state)) {
+
+            alertBox.className = "alert warning-alert";
+            alertBox.innerHTML =
+                `Warning: Elevated ground shaking detected (${Number(telemetry.delta_g).toFixed(4)} g` +
+                (telemetry.stale ? `, reading ${formatAgeLabel(telemetry.age_s)} old` : "") +
+                `).${badgeHTML}`;
+            return;
+
+        }
+
+        if (telemetry.stale) {
+
+            alertBox.className = "alert warning-alert";
+            alertBox.innerHTML =
+                `Telemetry stale: Last reading received ${formatAgeLabel(telemetry.age_s)} ago (2.0s limit).`;
+            return;
+
+        }
+
+        alertBox.className = "alert normal-alert";
+        alertBox.textContent =
+            "Normal: All monitored buildings are within safe shaking limits.";
+        return;
+
+    }
 
     const breached = buildings.filter(
         building => building.status === "Breached"
@@ -941,8 +1219,132 @@ function updateSensorReadings(pga) {
 
 
 // =====================================
-// CHART.JS INITIALIZATION
+// CHART.JS INITIALIZATION & SEISMIC OVERLAY
 // =====================================
+
+function formatClockHMS(item) {
+
+    const iso = item && (item.local_iso || item.utc_iso);
+    if (iso) {
+        const match = String(iso).match(/T(\d{2}:\d{2}:\d{2})/);
+        if (match) return match[1];
+        const parsed = new Date(iso);
+        if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toTimeString().slice(0, 8);
+        }
+    }
+    return String(item?.ts ?? "");
+
+}
+
+
+function formatTooltipTimestamp(item) {
+
+    const iso = item && (item.local_iso || item.utc_iso);
+    if (iso) {
+        const match = String(iso).match(/T(\d{2}:\d{2}:\d{2}(?:\.\d+)?)/);
+        if (match) return match[1];
+        const parsed = new Date(iso);
+        if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toTimeString().slice(0, 8);
+        }
+    }
+    return String(item?.ts ?? "");
+
+}
+
+
+const sevaSeismicOverlayPlugin = {
+    id: "sevaSeismicOverlay",
+    afterDatasetsDraw(chart) {
+
+        const { ctx, chartArea, scales } = chart;
+        const yScale = scales?.y;
+        if (!chartArea || !yScale) return;
+
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const thresholds = [
+            {
+                value: RMS_GATE_MS2,
+                label: "Gate 0.015 g",
+                color: isDark ? "rgba(148, 163, 184, 0.45)" : "rgba(100, 116, 139, 0.45)"
+            },
+            {
+                value: WARN_DELTA_MS2,
+                label: "WARN 0.08 g",
+                color: isDark ? "rgba(251, 191, 36, 0.55)" : "rgba(217, 119, 6, 0.50)"
+            },
+            {
+                value: CRIT_DELTA_MS2,
+                label: "CRIT 0.20 g",
+                color: isDark ? "rgba(248, 113, 113, 0.60)" : "rgba(220, 38, 38, 0.50)"
+            }
+        ];
+
+        ctx.save();
+        ctx.font = "600 10px Arial, Helvetica, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+
+        thresholds.forEach(ref => {
+
+            if (ref.value < yScale.min || ref.value > yScale.max) return;
+            const yPos = yScale.getPixelForValue(ref.value);
+            if (!Number.isFinite(yPos) || yPos < chartArea.top + 8 || yPos > chartArea.bottom - 2) {
+                return;
+            }
+
+            ctx.beginPath();
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = ref.color;
+            ctx.moveTo(chartArea.left, yPos);
+            ctx.lineTo(chartArea.right, yPos);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.fillStyle = ref.color;
+            ctx.fillText(ref.label, chartArea.right - 4, yPos - 2);
+
+        });
+
+        const meta = chart.getDatasetMeta(0);
+        const points = meta?.data || [];
+        let lastPoint = null;
+        for (let i = points.length - 1; i >= 0; i--) {
+            const pt = points[i];
+            if (pt && !pt.skip && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+                lastPoint = pt;
+                break;
+            }
+        }
+
+        if (lastPoint) {
+
+            const isStale = Boolean(latestRelayTelemetry && (latestRelayTelemetry.stale || latestRelayTelemetry.offline));
+            const coreColor = isStale ? "#b45309" : "#7a0c12";
+            const haloColor = isStale ? "rgba(180, 83, 9, 0.22)" : "rgba(122, 12, 18, 0.22)";
+
+            ctx.beginPath();
+            ctx.arc(lastPoint.x, lastPoint.y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = haloColor;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(lastPoint.x, lastPoint.y, 3, 0, Math.PI * 2);
+            ctx.fillStyle = coreColor;
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = isDark ? "#0F172A" : "#FFFFFF";
+            ctx.stroke();
+
+        }
+
+        ctx.restore();
+
+    }
+};
+
 
 function initializeChart(canvasId = "seismicChart") {
 
@@ -966,6 +1368,8 @@ function initializeChart(canvasId = "seismicChart") {
 
         type: "line",
 
+        plugins: [sevaSeismicOverlayPlugin],
+
         data: {
 
             labels: [],
@@ -978,21 +1382,43 @@ function initializeChart(canvasId = "seismicChart") {
 
                     data: [],
 
-                    borderColor: "#800000",
+                    borderColor: "#7a0c12",
 
-                    backgroundColor: "rgba(128, 0, 0, 0.12)",
+                    backgroundColor(ctx) {
 
-                    borderWidth: 2,
+                        const { chartArea, ctx: canvasCtx } = ctx.chart;
+                        if (!chartArea) {
+                            return "rgba(122, 12, 18, 0.14)";
+                        }
+                        const gradient = canvasCtx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                        gradient.addColorStop(0, "rgba(122, 12, 18, 0.24)");
+                        gradient.addColorStop(0.65, "rgba(122, 12, 18, 0.07)");
+                        gradient.addColorStop(1, "rgba(122, 12, 18, 0.0)");
+                        return gradient;
+
+                    },
+
+                    borderWidth: 1.85,
+
+                    borderCapStyle: "round",
+
+                    borderJoinStyle: "round",
 
                     pointRadius: 0,
 
-                    pointHoverRadius: 3,
+                    pointHitRadius: 10,
 
-                    pointBackgroundColor: "#800000",
+                    pointHoverRadius: 4.5,
+
+                    pointHoverBorderWidth: 2,
+
+                    pointHoverBackgroundColor: "#ffffff",
+
+                    pointHoverBorderColor: "#7a0c12",
 
                     fill: true,
 
-                    tension: 0.22
+                    tension: 0.14
 
                 }
 
@@ -1020,14 +1446,40 @@ function initializeChart(canvasId = "seismicChart") {
 
                 legend: {
 
-                    display: true,
+                    display: false
 
-                    labels: {
+                },
 
-                        boxWidth: 12,
+                tooltip: {
 
-                        font: {
-                            size: 10
+                    displayColors: false,
+
+                    callbacks: {
+
+                        title(items) {
+
+                            if (!items || items.length === 0) return "";
+                            const idx = items[0].dataIndex;
+                            const sample = items[0].chart.$sevaSamples?.[idx];
+                            return sample ? sample.tooltipTime : items[0].label;
+
+                        },
+
+                        label(ctx) {
+
+                            const sample = ctx.chart.$sevaSamples?.[ctx.dataIndex];
+                            const pga = Number(ctx.parsed.y || 0).toFixed(3);
+                            if (!sample) return `PGA: ${pga} m/s²`;
+                            return `PGA: ${pga} m/s² (delta_g: ${Number(sample.deltaG).toFixed(4)} g)`;
+
+                        },
+
+                        afterLabel(ctx) {
+
+                            const sample = ctx.chart.$sevaSamples?.[ctx.dataIndex];
+                            if (!sample) return "";
+                            return `RMS: ${Number(sample.rmsG).toFixed(4)} g · Gate: ${sample.gateStatus} · State: ${sample.state}`;
+
                         }
 
                     }
@@ -1042,17 +1494,36 @@ function initializeChart(canvasId = "seismicChart") {
 
                     beginAtZero: true,
 
-                    suggestedMax: 0.5,
+                    suggestedMax: 0.18,
+
+                    border: {
+                        display: false
+                    },
+
+                    grid: {
+                        color: "rgba(148, 163, 184, 0.16)",
+                        drawTicks: false
+                    },
 
                     title: {
 
                         display: true,
 
-                        text: "PGA (m/s²)"
+                        text: "PGA (m/s²)",
+
+                        color: "#64748B",
+
+                        font: {
+                            size: 10,
+                            weight: "600"
+                        }
 
                     },
 
                     ticks: {
+                        color: "#64748B",
+                        padding: 6,
+                        maxTicksLimit: 5,
                         font: {
                             size: 10
                         }
@@ -1062,19 +1533,66 @@ function initializeChart(canvasId = "seismicChart") {
 
                 x: {
 
+                    border: {
+                        color: "rgba(148, 163, 184, 0.25)"
+                    },
+
+                    grid: {
+                        display: false
+                    },
+
                     title: {
 
-                        display: true,
+                        display: false
 
-                        text: "Time"
+                    },
+
+                    afterBuildTicks(axis) {
+
+                        const labels = axis.chart.data.labels || [];
+                        const uniqueIndices = [];
+                        let lastLabel = null;
+
+                        for (let i = 0; i < labels.length; i++) {
+                            const lbl = labels[i];
+                            if (lbl !== lastLabel) {
+                                uniqueIndices.push(i);
+                                lastLabel = lbl;
+                            }
+                        }
+
+                        const maxTicks = 6;
+                        let selected = uniqueIndices;
+
+                        if (uniqueIndices.length > maxTicks) {
+                            selected = [];
+                            const step = (uniqueIndices.length - 1) / (maxTicks - 1);
+                            for (let k = 0; k < maxTicks; k++) {
+                                selected.push(uniqueIndices[Math.round(k * step)]);
+                            }
+                        }
+
+                        axis.ticks = selected.map(idx => ({ value: idx }));
 
                     },
 
                     ticks: {
 
-                        autoSkip: true,
+                        autoSkip: false,
 
-                        maxTicksLimit: 6,
+                        maxRotation: 0,
+
+                        color: "#64748B",
+
+                        padding: 4,
+
+                        font: {
+                            size: 10
+                        },
+
+                        callback(value) {
+
+                            return this.chart.data.labels?.[value] ?? "";
 
                         maxRotation: 0,
 
@@ -1872,6 +2390,752 @@ function simulateSensorData() {
 
 }
 
+// =====================================
+// RELAY TELEMETRY POLLING & RENDERING
+// =====================================
+
+function renderRelayPanelVariant(suffix, data) {
+
+    const sourceBadge = document.getElementById(`relaySourceBadge${suffix}`);
+    const benchBadge = document.getElementById(`benchVerificationBadge${suffix}`);
+    const deltaGElement = document.getElementById(`deltaGValue${suffix}`);
+    const rmsGElement = document.getElementById(`rmsGValue${suffix}`);
+    const gateBadge = document.getElementById(`gateStatusBadge${suffix}`);
+    const stateBadge = document.getElementById(`relayStateBadge${suffix}`);
+    const ageNote = document.getElementById(`relayAgeNote${suffix}`);
+
+    if (sourceBadge) {
+
+        if (data.offline) {
+            const isSensorDown = !data.has_data || data.id_ok !== 1;
+            sourceBadge.textContent = isSensorDown ? "Offline" : "Stale (>2.0s)";
+            sourceBadge.className = isSensorDown
+                ? "telemetry-pill pill-crit"
+                : "telemetry-pill pill-warn";
+        } else if (data.source === "fixture") {
+            sourceBadge.textContent = "Sample Feed";
+            sourceBadge.className = "telemetry-pill pill-ok";
+        } else {
+            sourceBadge.textContent = "Online";
+            sourceBadge.className = "telemetry-pill pill-ok";
+        }
+
+    }
+
+    if (benchBadge) {
+
+        if (data.alarm_badge) {
+
+            benchBadge.textContent = data.alarm_badge;
+            benchBadge.classList.remove("hidden");
+
+        } else {
+
+            benchBadge.classList.add("hidden");
+
+        }
+
+    }
+
+    const hasData = Boolean(data.has_data);
+
+    if (deltaGElement) {
+
+        deltaGElement.textContent = hasData && typeof data.delta_g === "number"
+            ? data.delta_g.toFixed(4)
+            : "--";
+
+    }
+
+    if (rmsGElement) {
+
+        rmsGElement.textContent = hasData && typeof data.rms_g === "number"
+            ? data.rms_g.toFixed(4)
+            : "--";
+
+    }
+
+    if (gateBadge) {
+
+        const gate = hasData && data.gate_status ? data.gate_status : "--";
+        gateBadge.textContent = gate;
+
+        if (gate === "PASS") {
+            gateBadge.className = "telemetry-pill pill-pass";
+        } else if (gate === "GATED") {
+            gateBadge.className = "telemetry-pill pill-gated";
+        } else {
+            gateBadge.className = "telemetry-pill pill-muted";
+        }
+
+    }
+
+    if (stateBadge) {
+
+        const stateText = data.state || "OFFLINE";
+        stateBadge.textContent = stateText;
+
+        if (isCriticalState(stateText)) {
+            stateBadge.className = "telemetry-pill pill-crit";
+        } else if (isWarningState(stateText)) {
+            stateBadge.className = "telemetry-pill pill-warn";
+        } else if (stateText === "OK" || stateText === "NOMINAL") {
+            stateBadge.className = "telemetry-pill pill-ok";
+        } else {
+            stateBadge.className = "telemetry-pill pill-muted";
+        }
+
+    }
+
+    if (ageNote) {
+
+        if (!hasData || typeof data.age_s !== "number") {
+            ageNote.textContent = "No readings available";
+        } else if (data.id_ok !== 1) {
+            ageNote.textContent = "Sensor offline";
+        } else if (data.stale) {
+            ageNote.textContent = `Stale · ${formatAgeLabel(data.age_s)} ago`;
+        } else {
+            ageNote.textContent = `Updated ${formatAgeLabel(data.age_s)} ago`;
+        }
+
+    }
+
+}
+
+
+function updateChartFooterStatus(data) {
+
+    let text;
+    let cssClass = "chart-note";
+
+    if (!data || data.backend_unreachable) {
+
+        text = "Stale / Offline · Telemetry service unreachable";
+        cssClass = "chart-note is-stale";
+
+    } else if (!data.has_data || data.id_ok !== 1) {
+
+        text = "Stale / Offline · Sensor disconnected";
+        cssClass = "chart-note is-stale";
+
+    } else if (data.stale || data.offline) {
+
+        text = `Stale / Offline · Last reading ${formatAgeLabel(data.age_s)} ago`;
+        cssClass = "chart-note is-stale";
+
+    } else if (data.source === "live") {
+
+        text = "Live sensor stream · Primary unit";
+        cssClass = "chart-note is-live";
+
+    } else {
+
+        text = "Sample waveform · Demonstration feed";
+        cssClass = "chart-note is-live";
+
+    }
+
+    ["chartFooterStatus", "chartFooterStatusPage"].forEach(id => {
+
+        const el = document.getElementById(id);
+        if (el) {
+            el.textContent = text;
+            el.className = cssClass;
+        }
+
+    });
+
+}
+
+
+function renderRelayLatest(data) {
+
+    latestRelayTelemetry = data;
+
+    ["", "Page"].forEach(suffix => renderRelayPanelVariant(suffix, data));
+    updateChartFooterStatus(data);
+
+    const hasData = Boolean(data.has_data);
+
+    if (hasData) {
+
+        const pgaMs2 = (data.delta_g || 0) * G_TO_MS2;
+        const xMs2 = typeof data.gx === "number" ? (data.gx * G_TO_MS2).toFixed(3) : "0.000";
+        const yMs2 = typeof data.gy === "number" ? (data.gy * G_TO_MS2).toFixed(3) : "0.000";
+        const zMs2 = typeof data.gz === "number" ? (data.gz * G_TO_MS2).toFixed(3) : "0.000";
+
+        const displayedReadings = {
+            pgaValue: pgaMs2.toFixed(3),
+            pgaValuePage: pgaMs2.toFixed(3),
+            xValue: xMs2,
+            xValuePage: xMs2,
+            yValue: yMs2,
+            yValuePage: yMs2,
+            zValue: zMs2,
+            zValuePage: zMs2
+        };
+
+        Object.entries(displayedReadings).forEach(([elementId, value]) => {
+            const element = document.getElementById(elementId);
+            if (element) element.textContent = value;
+        });
+
+        const parsedDate = new Date(data.local_iso || data.utc_iso);
+        const captureMs = Number.isNaN(parsedDate.getTime())
+            ? Date.now()
+            : parsedDate.getTime();
+
+        if (buildings.length > 0) {
+
+            buildings[0].pga = Number(pgaMs2.toFixed(3));
+            buildings[0].lastCapture = captureMs;
+
+            if (data.offline) {
+                buildings[0].status = "Offline";
+            } else if (isCriticalState(data.state)) {
+                buildings[0].status = "Breached";
+            } else if (isWarningState(data.state)) {
+                buildings[0].status = "Elevated";
+            } else {
+                buildings[0].status = "Normal";
+            }
+
+        }
+
+    } else if (buildings.length > 0) {
+
+        buildings[0].status = "Offline";
+
+    }
+
+    const onlineElement = document.getElementById("onlineSensors");
+    const offlineElement = document.getElementById("offlineSensors");
+    const transmissionElement = document.getElementById("lastTransmission");
+    const overviewBadge = document.getElementById("overviewRelayBadge");
+    const overviewBenchBadge = document.getElementById("overviewBenchBadge");
+
+    renderRelayControlState(data);
+
+    if (overviewBadge) {
+
+        const statusText = !hasData || data.id_ok !== 1
+            ? "Offline"
+            : (data.stale ? "Stale" : (data.source === "fixture" ? "Sample" : "Online"));
+
+        if (hasData) {
+
+            overviewBadge.textContent =
+                `${statusText} · ${data.state} · ${data.gate_status}`;
+
+        } else {
+
+            overviewBadge.textContent = "Sensor Offline";
+
+        }
+
+        overviewBadge.className = !hasData || data.id_ok !== 1
+            ? "telemetry-pill pill-crit"
+            : (data.offline
+                ? "telemetry-pill pill-warn"
+                : (isCriticalState(data.state)
+                    ? "telemetry-pill pill-crit"
+                    : (isWarningState(data.state) ? "telemetry-pill pill-warn" : "telemetry-pill pill-ok")));
+
+    }
+
+    if (overviewBenchBadge) {
+
+        if (data.alarm_badge) {
+
+            overviewBenchBadge.textContent = data.alarm_badge;
+            overviewBenchBadge.classList.remove("hidden");
+
+        } else {
+
+            overviewBenchBadge.classList.add("hidden");
+
+        }
+
+    }
+
+    if (onlineElement) {
+        onlineElement.textContent = data.offline ? 0 : 1;
+    }
+
+    if (offlineElement) {
+        offlineElement.textContent = data.offline ? 1 : 0;
+    }
+
+    if (transmissionElement) {
+
+        if (hasData && data.local_iso) {
+
+            const parsedDate = new Date(data.local_iso);
+            transmissionElement.textContent = Number.isNaN(parsedDate.getTime())
+                ? data.local_iso
+                : parsedDate.toLocaleTimeString();
+
+        } else {
+
+            transmissionElement.textContent = "Offline";
+
+        }
+
+    }
+
+    updateBuildingTable();
+    updateMapMarkers();
+    updateOverview();
+
+    if (!data.offline && typeof sevaNotify === "function") {
+        sevaNotify(buildings);
+    }
+
+}
+
+
+function renderRelayHistory(historyPayload) {
+
+    const items = Array.isArray(historyPayload.items) ? historyPayload.items : [];
+    const chronological = items.slice(0, PGA_WAVEFORM_POINTS).reverse();
+
+    const chartLabels = chronological.map(item => formatClockHMS(item));
+
+    const chartValues = chronological.map(item =>
+        Number(((item.delta_g || 0) * G_TO_MS2).toFixed(3))
+    );
+
+    const chartSamples = chronological.map(item => ({
+        tooltipTime: formatTooltipTimestamp(item),
+        deltaG: item.delta_g || 0,
+        rmsG: item.rms_g || 0,
+        gateStatus: item.gate_status || "--",
+        state: item.state || "--"
+    }));
+
+    const latestValue = chartValues.length > 0 ? chartValues[chartValues.length - 1] : null;
+    const peakValue = chartValues.length > 0 ? Math.max(...chartValues) : 0;
+
+    ["chartLatestReadout", "chartLatestReadoutPage"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = latestValue === null ? "--" : `${latestValue.toFixed(3)} m/s²`;
+    });
+
+    ["chartPeakReadout", "chartPeakReadoutPage"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = chartValues.length === 0 ? "--" : `${peakValue.toFixed(3)} m/s²`;
+    });
+
+    Object.values(seismicCharts).forEach(chart => {
+
+        chart.$sevaSamples = chartSamples;
+        chart.data.labels = chartLabels;
+        chart.data.datasets[0].data = chartValues;
+        chart.options.scales.y.suggestedMax = Math.max(RMS_GATE_MS2 * 1.25, peakValue * 1.2);
+        chart.update("none");
+
+    });
+
+    const mappedStatus = item => {
+
+        if (item.id_ok !== 1) return "Offline";
+        if (isCriticalState(item.state)) return "Breached";
+        if (isWarningState(item.state)) return "Elevated";
+        return "Normal";
+
+    };
+
+    const relayHistoryRecords = items.map(item => {
+
+        const parsed = new Date(item.local_iso || item.utc_iso);
+        const timestamp = Number.isNaN(parsed.getTime())
+            ? Math.round((item.ts || 0) * 1000)
+            : parsed.getTime();
+
+        return {
+            timestamp,
+            building: "Barangay Hall",
+            street: "BF Homes, Parañaque",
+            pga: ((item.delta_g || 0) * G_TO_MS2).toFixed(3),
+            status: mappedStatus(item)
+        };
+
+    });
+
+    historyRecords = [...importedHistoryRecords, ...relayHistoryRecords].slice(0, 500);
+
+    const totalEvents = document.getElementById("totalEvents");
+    if (totalEvents) {
+        totalEvents.textContent = historyRecords.length;
+    }
+
+    filterHistoryRecords();
+
+}
+
+
+function renderRelayOfflineError(error) {
+
+    const errorPayload = {
+        source: "live",
+        backend_unreachable: true,
+        has_data: false,
+        id_ok: 0,
+        offline: true,
+        stale: true,
+        tower_wired: false,
+        alarm_badge: null,
+        state: "OFFLINE",
+        relays: null,
+        gpio_levels: null
+    };
+
+    ["", "Page"].forEach(suffix => {
+
+        renderRelayPanelVariant(suffix, errorPayload);
+
+        const sourceBadge = document.getElementById(`relaySourceBadge${suffix}`);
+        if (sourceBadge) {
+            sourceBadge.textContent = "Service Offline";
+            sourceBadge.className = "telemetry-pill pill-crit";
+        }
+
+    });
+    updateChartFooterStatus(errorPayload);
+
+    const onlineElement = document.getElementById("onlineSensors");
+    const offlineElement = document.getElementById("offlineSensors");
+    const overviewBadge = document.getElementById("overviewRelayBadge");
+    const overviewBenchBadge = document.getElementById("overviewBenchBadge");
+
+    if (overviewBadge) {
+        overviewBadge.textContent = "Service Offline";
+        overviewBadge.className = "telemetry-pill pill-crit";
+    }
+    if (overviewBenchBadge) {
+        overviewBenchBadge.classList.add("hidden");
+    }
+    renderRelayControlState(errorPayload);
+
+    if (onlineElement) onlineElement.textContent = 0;
+    if (offlineElement) offlineElement.textContent = 1;
+
+    if (buildings.length > 0) {
+        buildings[0].status = "Offline";
+        updateBuildingTable();
+        updateMapMarkers();
+    }
+
+    latestRelayTelemetry = errorPayload;
+    updateSystemAlert();
+
+    console.warn("Relay telemetry fetch failed:", error);
+
+}
+
+
+const EVENT_ACTION_CONFIG = {
+    "dismiss-false-alarm": {
+        header: "Dismiss: False Alarm",
+        body: "Clears the active alert and returns the system to normal. If motion is still detected, the alert will turn back on.",
+        confirmLabel: "Confirm: False Alarm",
+        confirmClass: "btn-secondary",
+        endpoint: "dismiss-false-alarm",
+        statusText: "False alarm dismissed — system returned to normal.",
+        statusClass: "operator-status is-normal"
+    },
+    "initiate-emergency": {
+        header: "Initiate Emergency",
+        body: "Escalates to a full emergency and extends warning lights and sirens. Current sound setting stays as is. Proceed to evacuation.",
+        confirmLabel: "Confirm: Emergency",
+        confirmClass: "btn-danger",
+        endpoint: "initiate-emergency",
+        statusText: "Emergency active — alert escalated and extended.",
+        statusClass: "operator-status is-emergency"
+    }
+};
+
+
+function showOperatorStatus(text, cssClass = "operator-status") {
+
+    const statusEl = document.getElementById("operatorControlStatus");
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.className = cssClass;
+    statusEl.classList.remove("hidden");
+
+}
+
+
+function renderRelayControlState(data) {
+
+    const control = (data && data.control) || {};
+    const isMuted = Boolean(control.mute_buzzer);
+    const isDrill = Boolean(control.drill_mode);
+    const isCritical = Boolean(data && data.has_data && isCriticalState(data.state));
+    const isWarning = Boolean(data && data.has_data && isWarningState(data.state));
+    const isEventTriggered = isCritical || isWarning;
+    const eventStatus = String(control.event_status || "pending").toLowerCase();
+    const showEventBanner = isEventTriggered && eventStatus === "pending";
+
+    ["overviewMutedBadge", "relayMutedBadge", "relayMutedBadgePage"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", !isMuted);
+    });
+
+    ["overviewDrillBadge", "relayDrillBadge", "relayDrillBadgePage"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", !isDrill);
+    });
+
+    document.querySelectorAll('[data-control="mute-buzzer"]').forEach(btn => {
+        btn.textContent = isMuted ? "Unmute Sound" : "Mute Sound";
+        btn.classList.toggle("is-active", isMuted);
+    });
+
+    document.querySelectorAll('[data-control="drill-mode"]').forEach(btn => {
+        btn.textContent = isDrill ? "Drill Mode: On" : "Drill Mode: Off";
+        btn.classList.toggle("is-active", isDrill);
+    });
+
+    const banner = document.getElementById("criticalEventBanner");
+    const bannerText = document.getElementById("criticalBannerText");
+    if (banner) {
+        banner.classList.toggle("hidden", !showEventBanner);
+        banner.classList.toggle("is-warn", !isCritical && isWarning);
+    }
+    if (bannerText) {
+        bannerText.textContent = isCritical ? "CRITICAL MOTION DETECTED" : "ELEVATED MOTION DETECTED";
+    }
+
+    const decisionHeader = document.getElementById("criticalDecisionHeader");
+    const decisionBody = document.getElementById("criticalDecisionBody");
+    if (decisionHeader && decisionBody && isEventTriggered) {
+        decisionHeader.textContent = isCritical ? "Critical Motion Alert" : "Elevated Motion Alert";
+        decisionBody.textContent = isCritical
+            ? "Strong ground motion was detected. Choose whether to dismiss this alert as a false alarm or initiate an emergency."
+            : "Elevated ground motion was detected. Choose whether to dismiss this alert as a false alarm or initiate an emergency.";
+    }
+
+    const modal = document.getElementById("criticalEventModal");
+    if (modal && !modal.classList.contains("hidden") && eventStatus !== "pending") {
+        closeCriticalEventModal();
+    }
+
+}
+
+
+function openEventDecisionModal() {
+
+    const modal = document.getElementById("criticalEventModal");
+    const stepDecision = document.getElementById("modalStepDecision");
+    const stepConfirm = document.getElementById("modalStepConfirm");
+    if (!modal || !stepDecision || !stepConfirm) return;
+
+    pendingControlAction = null;
+    stepDecision.classList.remove("hidden");
+    stepConfirm.classList.add("hidden");
+    modal.classList.remove("hidden");
+
+}
+
+
+function openOperatorConfirmModal(actionKey) {
+
+    const cfg = EVENT_ACTION_CONFIG[actionKey];
+    const modal = document.getElementById("criticalEventModal");
+    const stepDecision = document.getElementById("modalStepDecision");
+    const stepConfirm = document.getElementById("modalStepConfirm");
+    const headerEl = document.getElementById("criticalConfirmHeader");
+    const bodyEl = document.getElementById("criticalConfirmBody");
+    const submitBtn = document.getElementById("btnConfirmSubmit");
+    if (!cfg || !modal || !stepDecision || !stepConfirm || !headerEl || !bodyEl || !submitBtn) return;
+
+    pendingControlAction = actionKey;
+    headerEl.textContent = cfg.header;
+    bodyEl.textContent = cfg.body;
+    submitBtn.textContent = cfg.confirmLabel;
+    submitBtn.className = cfg.confirmClass;
+    stepDecision.classList.add("hidden");
+    stepConfirm.classList.remove("hidden");
+    modal.classList.remove("hidden");
+
+}
+
+
+function closeCriticalEventModal() {
+
+    if (controlRequestInFlight) return;
+    const modal = document.getElementById("criticalEventModal");
+    const stepDecision = document.getElementById("modalStepDecision");
+    const stepConfirm = document.getElementById("modalStepConfirm");
+    pendingControlAction = null;
+    if (stepDecision) stepDecision.classList.remove("hidden");
+    if (stepConfirm) stepConfirm.classList.add("hidden");
+    if (modal) modal.classList.add("hidden");
+
+}
+
+
+async function postRelayControl(endpoint) {
+
+    controlRequestInFlight = true;
+    const submitBtn = document.getElementById("btnConfirmSubmit");
+    const cancelBtn = document.getElementById("btnConfirmCancel");
+    if (submitBtn) submitBtn.disabled = true;
+    if (cancelBtn) cancelBtn.disabled = true;
+
+    try {
+
+        const res = await fetch(`${SEVA_API_BASE}/api/relay/control/${endpoint}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" }
+        });
+
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status} on /api/relay/control/${endpoint}`);
+        }
+
+        return await res.json();
+
+    } finally {
+
+        controlRequestInFlight = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (cancelBtn) cancelBtn.disabled = false;
+
+    }
+
+}
+
+
+function setupRelayControlUI() {
+
+    const banner = document.getElementById("criticalEventBanner");
+    const modal = document.getElementById("criticalEventModal");
+    const closeBtn = document.getElementById("criticalModalCloseBtn");
+    const confirmCloseBtn = document.getElementById("criticalConfirmCloseBtn");
+    const cancelBtn = document.getElementById("btnConfirmCancel");
+    const submitBtn = document.getElementById("btnConfirmSubmit");
+
+    if (banner) {
+        banner.addEventListener("click", openEventDecisionModal);
+        banner.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openEventDecisionModal();
+            }
+        });
+    }
+
+    document.querySelectorAll("[data-event-action]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            openOperatorConfirmModal(btn.dataset.eventAction);
+        });
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener("click", closeCriticalEventModal);
+    }
+
+    if (confirmCloseBtn) {
+        confirmCloseBtn.addEventListener("click", closeCriticalEventModal);
+    }
+
+    if (cancelBtn) {
+        cancelBtn.addEventListener("click", closeCriticalEventModal);
+    }
+
+    if (modal) {
+        modal.addEventListener("click", event => {
+            if (event.target === modal) {
+                closeCriticalEventModal();
+            }
+        });
+    }
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+            closeCriticalEventModal();
+        }
+    });
+
+    if (submitBtn) {
+        submitBtn.addEventListener("click", async () => {
+            const cfg = EVENT_ACTION_CONFIG[pendingControlAction];
+            if (!cfg || controlRequestInFlight) return;
+            try {
+                await postRelayControl(cfg.endpoint);
+                closeCriticalEventModal();
+                showOperatorStatus(cfg.statusText, cfg.statusClass);
+                await pollRelayTelemetry();
+            } catch (error) {
+                console.error("Failed to apply operator control action:", error);
+            }
+        });
+    }
+
+    document.querySelectorAll("[data-control]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            if (controlRequestInFlight) return;
+            const action = btn.dataset.control;
+            try {
+                const res = await postRelayControl(action);
+                if (action === "mute-buzzer") {
+                    const muted = Boolean(res?.control?.mute_buzzer);
+                    showOperatorStatus(
+                        muted ? "Sound muted — active alerts remain visible." : "Sound unmuted.",
+                        "operator-status"
+                    );
+                } else if (action === "drill-mode") {
+                    const drill = Boolean(res?.control?.drill_mode);
+                    showOperatorStatus(
+                        drill ? "Drill mode enabled." : "Drill mode disabled.",
+                        "operator-status"
+                    );
+                }
+                await pollRelayTelemetry();
+            } catch (error) {
+                console.error("Failed to toggle operator control:", error);
+            }
+        });
+    });
+
+}
+
+
+async function pollRelayTelemetry() {
+
+    try {
+
+        const [latestRes, historyRes] = await Promise.all([
+            fetch(`${SEVA_API_BASE}/api/relay/latest`, { cache: "no-store" }),
+            fetch(`${SEVA_API_BASE}/api/relay/history?limit=100&order=desc`, { cache: "no-store" })
+        ]);
+
+        if (!latestRes.ok) {
+            throw new Error(`HTTP ${latestRes.status} on /api/relay/latest`);
+        }
+
+        const latestData = await latestRes.json();
+        renderRelayLatest(latestData);
+
+        if (historyRes.ok) {
+            const historyData = await historyRes.json();
+            renderRelayHistory(historyData);
+        }
+
+    } catch (error) {
+
+        renderRelayOfflineError(error);
+
+    }
+
+}
+
+}
+
 /* =====================================
    INITIALIZE APPLICATION
 ===================================== */
@@ -1893,6 +3157,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // Building search + dropdown
     setupBuildingFilters();
 
+    // Critical event modal & software relay controls
+    setupRelayControlUI();
+
     // Initialize dashboard charts
     initializeChart("seismicChart");
 
@@ -1909,14 +3176,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // Initial summary cards
     updateOverview();
 
-    // Initial simulated sensor readings
-    simulateSensorData();
-
-    // Start continuously scrolling PGA waveform
-    startPGAWaveform();
-
-    // Update demonstration readings every 10 seconds
-    setInterval(simulateSensorData, 10000);
+    // Fetch live or fixture relay telemetry and poll every second
+    pollRelayTelemetry();
+    setInterval(pollRelayTelemetry, RELAY_POLL_INTERVAL_MS);
 
 });
 
